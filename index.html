@@ -1,0 +1,2932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>SPELL IT! — Eclipse of the Void</title>
+<style>
+  :root {
+    --bg: #05030b;
+    --panel: rgba(12, 9, 24, 0.90);
+    --panel-solid: #0d091c;
+    --line: rgba(160, 140, 215, 0.24);
+    --line-gold: rgba(255, 222, 122, 0.42);
+    --gold: #ffde7a;
+    --cyan: #5ce1ff;
+    --crimson: #ff3e6c;
+    --violet: #c06cff;
+    --emerald: #58f59b;
+    --ink: #f3effc;
+    --muted: #9f94ba;
+    --font-display: 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+    --font-ui: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    --dg: 0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-user-select: none; }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--ink);
+    font-family: var(--font-ui);
+    touch-action: manipulation;
+  }
+
+  /* =========================================================
+     STAGE & LIGHTWEIGHT PARALLAX GOTHIC BACKDROP
+     (GPU-composited transform & opacity only; zero CSS filters)
+     ========================================================= */
+  #stage { position: relative; width: 100vw; height: 100vh; overflow: hidden; background: var(--bg); }
+
+  #camera-rig {
+    position: absolute; inset: -18px;
+    width: calc(100% + 36px); height: calc(100% + 36px);
+    will-change: transform; transform-origin: center center;
+  }
+
+  #backdrop-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  .sky-eclipse, .moon-eclipse, .rune-cracks { opacity: 0; transition: opacity 1.4s ease; }
+  body.boss-eclipse .sky-eclipse,
+  body.boss-eclipse .moon-eclipse { opacity: 1; }
+  .moon-normal { transition: opacity 1.4s ease; }
+  body.boss-eclipse .moon-normal { opacity: 0.1; }
+  body.boss-eclipse .rune-cracks { opacity: 0.88; animation: runeBreath 2.6s ease-in-out infinite; }
+  @keyframes runeBreath { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+  .star-tw { animation: tw var(--t, 3.6s) ease-in-out var(--d, 0s) infinite; }
+  @keyframes tw { 0%,100% { opacity: 0.25; } 50% { opacity: 0.95; } }
+
+  .cloud-slow { will-change: transform; animation: drift 90s linear infinite; }
+  @keyframes drift { from { transform: translate3d(0,0,0); } to { transform: translate3d(-960px,0,0); } }
+
+  .win-flicker { animation: wf 4.2s ease-in-out infinite; }
+  @keyframes wf { 0%,100% { opacity: 0.88; } 50% { opacity: 0.52; } }
+
+  .flame { transform-box: fill-box; transform-origin: bottom center; animation: fl 0.7s ease-in-out infinite; }
+  @keyframes fl { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(1.16) scaleX(0.92); } }
+
+  /* Lightweight Tension Darkening + Sky Flash (opacity only, no mix-blend-mode) */
+  #tension-shade {
+    position: absolute; inset: 0; pointer-events: none; z-index: 4;
+    background: #04020a; opacity: calc(var(--dg) * 0.28);
+  }
+  #sky-flash {
+    position: absolute; inset: 0; pointer-events: none; z-index: 5;
+    background: radial-gradient(ellipse at 30% 18%, rgba(210, 232, 255, 0.42), transparent 68%);
+    opacity: 0; transition: opacity 0.08s ease-out;
+  }
+
+  /* Single clean ground fog band (paused in reduced-fx) */
+  .fog-band {
+    position: absolute; left: -50%; bottom: 4%; width: 200%; height: 22%;
+    pointer-events: none; z-index: 7; will-change: transform;
+    background:
+      radial-gradient(ellipse 30% 65% at 18% 72%, rgba(96, 74, 158, 0.24), transparent 72%),
+      radial-gradient(ellipse 38% 68% at 54% 70%, rgba(78, 56, 136, 0.22), transparent 70%),
+      radial-gradient(ellipse 32% 64% at 86% 74%, rgba(105, 78, 165, 0.24), transparent 72%);
+    opacity: calc(0.42 + var(--dg) * 0.4);
+    animation: fogShift 28s linear infinite;
+  }
+  body.boss-eclipse .fog-band {
+    background:
+      radial-gradient(ellipse 32% 65% at 20% 72%, rgba(180, 32, 74, 0.28), transparent 72%),
+      radial-gradient(ellipse 40% 70% at 58% 70%, rgba(130, 26, 98, 0.25), transparent 70%);
+  }
+  @keyframes fogShift { from { transform: translate3d(0,0,0); } to { transform: translate3d(25%,0,0); } }
+
+  /* Danger Vignette & Overdrive Rim */
+  #danger-vignette {
+    position: fixed; inset: 0; pointer-events: none; z-index: 32;
+    background: radial-gradient(ellipse at center, transparent 48%, rgba(18, 4, 26, 0.35) 75%, rgba(210, 18, 66, 0.68) 100%);
+    opacity: calc(var(--dg) * 0.85);
+  }
+  body.boss-eclipse #danger-vignette { opacity: calc(0.24 + var(--dg) * 0.72); }
+  body.low-hp #danger-vignette { animation: dgPulse 0.95s ease-in-out infinite; }
+  @keyframes dgPulse { 0%,100% { opacity: 0.52; } 50% { opacity: 0.88; } }
+
+  #overdrive-frame {
+    position: fixed; inset: 0; pointer-events: none; z-index: 31;
+    border: 3px solid rgba(255, 222, 122, 0.65);
+    box-shadow: inset 0 0 56px rgba(255, 222, 122, 0.34);
+    opacity: 0; transition: opacity 0.25s ease;
+  }
+  body.overdrive-active #overdrive-frame { opacity: 1; }
+
+  /* Reduced-FX Mode overrides */
+  body.reduced-fx .cloud-slow,
+  body.reduced-fx .fog-band,
+  body.reduced-fx .star-tw,
+  body.reduced-fx .win-flicker { animation: none !important; }
+  body.reduced-fx .fog-band { opacity: 0.25; }
+
+  /* =========================================================
+     ARENA ENTITIES (Heroine + Multi-Lane Enemies)
+     ========================================================= */
+  #arena-layer { position: absolute; inset: 18px; pointer-events: none; z-index: 12; }
+
+  #hero-wrap {
+    position: absolute; right: 6.5%; bottom: 25%;
+    width: clamp(128px, 13.5vw, 192px); height: clamp(152px, 16vw, 226px);
+    z-index: 18; transform-origin: center bottom; will-change: transform;
+  }
+  #hero-wrap svg { width: 100%; height: 100%; overflow: visible; }
+
+  .hero-bob { transform-box: fill-box; transform-origin: center bottom; animation: hBob 2.6s ease-in-out infinite; }
+  body.low-hp .hero-bob { animation-duration: 1.15s; }
+  @keyframes hBob { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-4px,0); } }
+
+  #hero-wrap.state-typing .hero-bob { animation: hType 0.52s ease-in-out infinite; }
+  @keyframes hType { 0%,100% { transform: translate3d(-5px,0,0) rotate(-3deg); } 50% { transform: translate3d(-7px,-2px,0) rotate(-4deg); } }
+
+  .hero-cape { transform-box: fill-box; transform-origin: top center; animation: cSway 3.1s ease-in-out infinite; }
+  @keyframes cSway { 0%,100% { transform: rotate(0deg); } 50% { transform: rotate(4deg); } }
+
+  .hero-sword-arm { transform-box: fill-box; transform-origin: 72% 45%; }
+  #hero-wrap.state-attack { animation: hLunge 0.28s cubic-bezier(0.2, 1.25, 0.35, 1); }
+  @keyframes hLunge { 0%,100% { transform: translate3d(0,0,0); } 35% { transform: translate3d(-28px,0,0) scale(1.04); } }
+  #hero-wrap.state-attack .hero-sword-arm { animation: sSwing 0.28s ease-out; }
+  @keyframes sSwing { 0%,100% { transform: rotate(0deg); } 35% { transform: rotate(-52deg); } 70% { transform: rotate(18deg); } }
+
+  #hero-wrap.state-hit { animation: hHit 0.36s ease-out; }
+  @keyframes hHit { 0%,100% { transform: translate3d(0,0,0); opacity: 1; } 25% { transform: translate3d(16px,0,0) rotate(5deg); opacity: 0.72; } }
+
+  #hero-wrap.state-defeat { animation: hFall 0.8s ease-in forwards; }
+  @keyframes hFall { to { transform: translate3d(24px,30px,0) rotate(70deg); opacity: 0.45; } }
+
+  .eye-blink { transform-box: fill-box; transform-origin: center; animation: blink 4.8s ease-in-out infinite; }
+  @keyframes blink { 0%,45%,49%,95%,99%,100% { transform: scaleY(1); } 47%,97% { transform: scaleY(0.08); } }
+
+  .expr-normal { display: block; }
+  .expr-happy, .expr-hurt { display: none; }
+  .face-happy .expr-normal, .face-hurt .expr-normal { display: none; }
+  .face-happy .expr-happy { display: block; }
+  .face-hurt .expr-hurt { display: block; }
+
+  /* Enemy Nodes (zero CSS filter!) */
+  .enemy-node {
+    position: absolute; left: 0; bottom: 0;
+    transform-origin: center bottom; will-change: transform;
+    pointer-events: auto; cursor: pointer;
+  }
+  .enemy-sprite { position: relative; width: 100%; height: 100%; will-change: transform, opacity; }
+  .enemy-sprite svg { width: 100%; height: 100%; overflow: visible; }
+  .enemy-node.hit-flash .enemy-sprite { opacity: 0.48; transform: scale(1.06); }
+
+  /* Lightweight target ring under enemy feet */
+  .target-ring {
+    position: absolute; left: 50%; bottom: -4px; width: 78%; height: 16px;
+    transform: translateX(-50%); border-radius: 50%;
+    border: 2px solid var(--cyan); background: rgba(92, 225, 255, 0.14);
+    opacity: 0; pointer-events: none; transition: opacity 0.14s ease;
+  }
+  .enemy-node.is-targeted .target-ring { opacity: 1; }
+  .enemy-node.is-boss.is-targeted .target-ring { border-color: var(--gold); background: rgba(255, 222, 122, 0.16); }
+
+  /* Chilled frost halo ring */
+  .chill-ring {
+    position: absolute; left: 50%; bottom: -2px; width: 88%; height: 20px;
+    transform: translateX(-50%); border-radius: 50%;
+    border: 1.5px dashed var(--cyan); opacity: 0; pointer-events: none;
+  }
+  .enemy-node.is-chilled .chill-ring { opacity: 0.85; }
+
+  /* Gaits (transform only) */
+  .gait-march { animation: gMarch 0.64s ease-in-out infinite; }
+  @keyframes gMarch { 0%,100% { transform: translate3d(0,0,0) rotate(-2deg); } 50% { transform: translate3d(0,-6px,0) rotate(2deg); } }
+  .gait-bound { animation: gBound 0.44s ease-in-out infinite; }
+  @keyframes gBound { 0%,100% { transform: translate3d(0,0,0) rotate(-3deg); } 45% { transform: translate3d(0,-13px,0) rotate(3deg); } }
+  .gait-stomp { animation: gStomp 0.88s ease-in-out infinite; }
+  @keyframes gStomp { 0%,100% { transform: translate3d(0,0,0); } 45% { transform: translate3d(0,-8px,0) rotate(1.5deg); } }
+  .gait-float { animation: gFloat 2.1s ease-in-out infinite; }
+  @keyframes gFloat { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-12px,0); } }
+  .gait-channel { animation: gChan 0.34s ease-in-out infinite; }
+  @keyframes gChan { 0%,100% { transform: translate3d(0,-4px,0) scale(1.04); } 50% { transform: translate3d(0,-8px,0) scale(1.08); } }
+
+  .spin-slow { transform-box: fill-box; transform-origin: center; animation: spinCW 14s linear infinite; }
+  .spin-rev { transform-box: fill-box; transform-origin: center; animation: spinCCW 9s linear infinite; }
+  @keyframes spinCW { to { transform: rotate(360deg); } }
+  @keyframes spinCCW { to { transform: rotate(-360deg); } }
+
+  /* Floating Word Badge above Enemy */
+  .enemy-ui {
+    position: absolute; left: 50%; bottom: 102%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 3px; white-space: nowrap;
+  }
+  .enemy-meta {
+    display: flex; align-items: center; gap: 5px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted);
+  }
+  .tag-elite { color: var(--gold); background: rgba(107, 34, 184, 0.82); border: 1px solid var(--line-gold); padding: 0 5px; border-radius: 4px; font-size: 10px; }
+  .tag-boss { color: #fff; background: #b51542; border: 1px solid var(--gold); padding: 0 6px; border-radius: 4px; font-size: 10px; }
+
+  .enemy-hp {
+    width: 72px; height: 5px; background: rgba(5, 3, 12, 0.9);
+    border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 99px; overflow: hidden;
+  }
+  .enemy-node.is-boss .enemy-hp { width: 140px; height: 8px; border-color: var(--line-gold); }
+  .enemy-hp-fill { height: 100%; width: 100%; background: var(--crimson); transition: width 0.16s ease-out; }
+  .enemy-node.is-elite .enemy-hp-fill { background: var(--violet); }
+  .enemy-node.is-boss .enemy-hp-fill { background: linear-gradient(90deg, #ff3e6c, #ffde7a); }
+
+  .word-badge {
+    padding: 3px 10px 4px; border-radius: 7px;
+    background: rgba(10, 7, 22, 0.92); border: 1.5px solid var(--line);
+    font-family: var(--font-display); font-size: clamp(13px, 1.3vw, 17px);
+    font-weight: 700; letter-spacing: 0.11em; color: #cbc2e0;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+  .enemy-node.is-targeted .word-badge { border-color: var(--cyan); transform: scale(1.09); }
+  .enemy-node.is-boss .word-badge { font-size: clamp(15px, 1.5vw, 19px); border-color: rgba(255, 62, 108, 0.75); }
+  .enemy-node.is-boss.is-targeted .word-badge { border-color: var(--gold); }
+  .word-badge.typo-shake { animation: shakeX 0.22s ease; border-color: var(--crimson) !important; }
+  @keyframes shakeX { 0%,100% { transform: scale(1.09) translateX(0); } 30% { transform: scale(1.09) translateX(-6px); } 65% { transform: scale(1.09) translateX(6px); } }
+
+  /* Shared Letter Span States (zero innerHTML churn!) */
+  .ltr { display: inline-block; color: #b5abc9; transition: color 0.08s ease; }
+  .ltr.hint { color: var(--cyan); }
+  .ltr.done { color: var(--gold); }
+  .ltr.active { color: #ffffff; text-decoration: underline; text-decoration-color: var(--cyan); text-underline-offset: 4px; transform: scale(1.12); }
+  .ltr.wrong { color: var(--crimson); }
+
+  /* =========================================================
+     CANVAS 2D VFX & FLOATING COMBAT TEXT
+     ========================================================= */
+  #vfx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 28; }
+  #float-layer { position: fixed; inset: 0; pointer-events: none; z-index: 34; overflow: hidden; }
+  .float-txt {
+    position: absolute; font-family: var(--font-display); font-weight: 700; white-space: nowrap;
+    text-shadow: 0 2px 6px #000; transform: translate(-50%, -50%);
+    animation: flUp 0.95s ease-out forwards;
+  }
+  @keyframes flUp {
+    0% { opacity: 0; transform: translate(-50%, -20%) scale(0.8); }
+    18% { opacity: 1; transform: translate(-50%, -65%) scale(1.08); }
+    100% { opacity: 0; transform: translate(-50%, -165%) scale(0.95); }
+  }
+
+  /* =========================================================
+     CLEAN, BREATHABLE HUD (Zero backdrop-filter)
+     ========================================================= */
+  #hud {
+    position: fixed; inset: 0; pointer-events: none; z-index: 40;
+    display: flex; flex-direction: column; justify-content: space-between;
+    padding: clamp(10px, 1.4vw, 18px); opacity: 0; transition: opacity 0.25s ease;
+  }
+  #hud.visible { opacity: 1; }
+
+  .hud-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+
+  /* Top-Left: Sleek Hero Pill */
+  .hero-pill {
+    pointer-events: auto; display: flex; align-items: center; gap: 10px;
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 99px; padding: 6px 16px 6px 6px;
+  }
+  .portrait-ring {
+    position: relative; width: 52px; height: 52px; border-radius: 50%;
+    border: 2px solid var(--gold); background: #140c29; overflow: hidden; flex-shrink: 0;
+  }
+  .portrait-ring svg { width: 100%; height: 100%; display: block; }
+  .lvl-chip {
+    position: absolute; bottom: -1px; right: -2px;
+    background: var(--gold); color: #160a02; font-family: var(--font-display);
+    font-weight: 700; font-size: 10px; padding: 0 5px; border-radius: 99px;
+  }
+  .hero-bars { display: flex; flex-direction: column; gap: 4px; min-width: clamp(128px, 13vw, 178px); }
+  .hero-bar-head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; letter-spacing: 0.05em; }
+  .hero-bar-head .h-name { font-family: var(--font-display); color: var(--gold); }
+  .bar-bg { width: 100%; height: 8px; background: #070412; border-radius: 99px; overflow: hidden; border: 1px solid rgba(255,255,255,0.12); }
+  .bar-bg.xp { height: 4px; border: none; }
+  .bar-hp { height: 100%; width: 100%; background: linear-gradient(90deg, #e02956, #ff6c92); transition: width 0.2s ease-out; }
+  .bar-xp { height: 100%; width: 0%; background: linear-gradient(90deg, var(--violet), var(--cyan)); transition: width 0.25s ease-out; }
+  #hud-relics { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; max-width: 240px; }
+  .relic-pip {
+    background: var(--panel); border: 1px solid var(--line-gold); border-radius: 99px;
+    padding: 1px 7px; font-size: 11px; font-weight: 600; color: var(--gold);
+  }
+
+  /* Top-Center: Minimal Wave Pill + Boss Bar */
+  .hud-center { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+  .wave-pill {
+    background: var(--panel); border: 1px solid var(--line-gold); border-radius: 99px;
+    padding: 6px 18px; display: flex; align-items: center; gap: 12px;
+  }
+  body.boss-eclipse .wave-pill { border-color: var(--crimson); }
+  .wave-num { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--gold); letter-spacing: 0.08em; }
+  .wave-foes { font-size: 12px; font-weight: 700; color: var(--cyan); }
+
+  #boss-bar-wrap {
+    display: none; flex-direction: column; gap: 4px; width: clamp(230px, 30vw, 390px);
+    background: var(--panel); border: 1px solid rgba(255, 62, 108, 0.65); border-radius: 10px; padding: 6px 12px 8px;
+  }
+  #boss-bar-wrap.active { display: flex; }
+  .boss-head { display: flex; justify-content: space-between; font-family: var(--font-display); font-size: 12px; font-weight: 700; color: #ff9cb5; }
+  .boss-track { position: relative; height: 8px; background: #070310; border-radius: 99px; overflow: hidden; }
+  .boss-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #b80f3c, #ff3e6c, #ffde7a); transition: width 0.18s ease-out; }
+  .boss-mark { position: absolute; top: 0; bottom: 0; width: 1.5px; background: rgba(255,255,255,0.55); }
+
+  /* Top-Right: Compact Score + Controls */
+  .hud-right { pointer-events: auto; display: flex; align-items: center; gap: 8px; }
+  .score-pill {
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    padding: 6px 14px; text-align: right;
+  }
+  .score-val { font-family: var(--font-display); font-size: clamp(17px, 1.8vw, 22px); font-weight: 700; color: var(--gold); line-height: 1.1; }
+  .score-meta { display: flex; gap: 10px; font-size: 11.5px; font-weight: 600; color: var(--muted); justify-content: flex-end; }
+  .score-meta b { color: var(--cyan); }
+  .score-meta .combo-hot { color: var(--gold); }
+  .icon-btn {
+    width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink); font-size: 15px; cursor: pointer;
+    display: grid; place-items: center; transition: border-color 0.14s ease, color 0.14s ease;
+  }
+  .icon-btn:hover { border-color: var(--gold); color: var(--gold); }
+
+  /* Bottom-Center: Unobstructed Spell Bar + Slim Single-Row Abilities */
+  .hud-bottom { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+
+  #spell-console {
+    pointer-events: auto; min-width: clamp(240px, 28vw, 380px);
+    padding: 7px 20px 8px; border-radius: 12px;
+    background: var(--panel); border: 1.5px solid rgba(92, 225, 255, 0.48);
+    text-align: center; cursor: text; transition: border-color 0.14s ease;
+  }
+  #spell-console.typo-flash { border-color: var(--crimson); }
+  #console-target-label { font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+  #console-word {
+    font-family: var(--font-display); font-size: clamp(19px, 2.1vw, 26px);
+    font-weight: 700; letter-spacing: 0.15em; min-height: 1.25em; margin-top: 1px;
+  }
+  #console-word .ltr {
+    padding: 0 2px; border-radius: 4px;
+  }
+  #console-word .ltr.active { background: rgba(92, 225, 255, 0.16); }
+
+  #mobile-type-input { position: fixed; left: -9999px; top: 50%; width: 1px; height: 1px; opacity: 0; }
+
+  .abilities-row { pointer-events: auto; display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+  .ab-btn {
+    position: relative; display: flex; align-items: center; gap: 8px;
+    padding: 6px 12px 8px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--line);
+    color: var(--ink); cursor: pointer; overflow: hidden; min-width: 124px;
+    transition: border-color 0.14s ease, transform 0.12s ease, opacity 0.14s ease;
+  }
+  .ab-btn:hover:not(.disabled) { transform: translateY(-2px); border-color: var(--gold); }
+  .ab-btn.ready { border-color: var(--ab-c, var(--cyan)); }
+  .ab-btn.disabled { opacity: 0.48; cursor: not-allowed; }
+  .ab-key {
+    font-size: 10px; font-weight: 700; color: var(--gold);
+    background: rgba(5, 3, 12, 0.85); border: 1px solid var(--line-gold);
+    padding: 1px 5px; border-radius: 4px;
+  }
+  .ab-txt { display: flex; flex-direction: column; text-align: left; }
+  .ab-title { font-family: var(--font-display); font-size: 12px; font-weight: 700; line-height: 1.15; }
+  .ab-sub { font-size: 10.5px; font-weight: 600; color: var(--ab-c, var(--cyan)); }
+  .ab-bar {
+    position: absolute; left: 0; bottom: 0; height: 2.5px; width: 100%;
+    background: var(--ab-c, var(--cyan)); transform-origin: left center;
+  }
+
+  /* Wave Announcement Banner */
+  #wave-banner {
+    position: fixed; top: 24%; left: 50%; transform: translate(-50%, -50%) scale(0.9);
+    z-index: 44; pointer-events: none; text-align: center; opacity: 0;
+    transition: opacity 0.3s ease, transform 0.3s ease;
+  }
+  #wave-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .b-title { font-family: var(--font-display); font-size: clamp(26px, 4vw, 48px); font-weight: 700; letter-spacing: 0.12em; color: var(--gold); text-shadow: 0 4px 16px #000; }
+  .b-sub { font-size: clamp(12px, 1.4vw, 17px); font-weight: 700; letter-spacing: 0.2em; color: var(--cyan); text-transform: uppercase; }
+  #wave-banner.boss-banner .b-title { color: var(--crimson); }
+  #wave-banner.boss-banner .b-sub { color: var(--gold); }
+
+  /* =========================================================
+     BREATHABLE MODALS & OVERLAYS (Zero backdrop-filter)
+     ========================================================= */
+  .overlay {
+    position: fixed; inset: 0; z-index: 60;
+    display: none; align-items: center; justify-content: center; padding: 18px;
+    background: rgba(5, 3, 12, 0.84);
+  }
+  .overlay.active { display: flex; }
+
+  .modal {
+    width: min(94vw, 760px); max-height: 90vh; overflow-y: auto;
+    background: var(--panel-solid); border: 1px solid var(--line-gold);
+    border-radius: 18px; padding: clamp(20px, 3vw, 32px);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+  }
+  .modal-sm { width: min(92vw, 440px); text-align: center; }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-bottom: 18px; padding-bottom: 12px; border-bottom: 1px solid var(--line);
+  }
+  .modal-title { font-family: var(--font-display); font-size: clamp(20px, 2.4vw, 26px); font-weight: 700; color: var(--gold); letter-spacing: 0.08em; }
+
+  /* Title Screen */
+  .title-card { width: min(94vw, 560px); text-align: center; }
+  .logo {
+    font-family: var(--font-display); font-size: clamp(32px, 5vw, 52px); font-weight: 700;
+    letter-spacing: 0.1em; color: var(--gold); line-height: 1.05;
+  }
+  .subtitle {
+    font-family: var(--font-display); font-size: 15px; letter-spacing: 0.28em;
+    color: var(--violet); text-transform: uppercase; margin-top: 4px;
+  }
+  .title-hero { width: 114px; height: 132px; margin: 12px auto 6px; }
+  .title-hero svg { width: 100%; height: 100%; }
+
+  .records-row {
+    display: flex; justify-content: center; gap: 20px; flex-wrap: wrap;
+    margin: 10px 0 18px; padding: 8px 14px; border-radius: 10px;
+    background: rgba(6, 4, 14, 0.7); border: 1px solid var(--line);
+    font-size: 12.5px; font-weight: 600; color: var(--muted);
+  }
+  .records-row b { color: var(--gold); margin-left: 5px; font-size: 14px; }
+
+  .diff-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .diff-btn {
+    padding: 10px 8px; border-radius: 10px; border: 1px solid var(--line);
+    background: rgba(16, 11, 32, 0.85); color: var(--ink); cursor: pointer;
+    transition: border-color 0.14s ease, background 0.14s ease;
+  }
+  .diff-btn:hover { border-color: var(--cyan); }
+  .diff-btn.selected { border-color: var(--gold); background: rgba(255, 222, 122, 0.12); }
+  .diff-name { font-family: var(--font-display); font-size: 14px; font-weight: 700; color: var(--gold); }
+  .diff-desc { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
+
+  .btn-main {
+    font-family: var(--font-display); font-weight: 700; font-size: 16px; letter-spacing: 0.12em;
+    padding: 12px 32px; border-radius: 10px; border: 1px solid #fff2be;
+    background: linear-gradient(180deg, #ffde7a, #d88b24); color: #160902;
+    cursor: pointer; transition: transform 0.12s ease;
+  }
+  .btn-main:hover { transform: translateY(-2px); }
+
+  .btn-ghost {
+    font-family: var(--font-display); font-weight: 700; font-size: 13px; letter-spacing: 0.08em;
+    padding: 9px 16px; border-radius: 9px; border: 1px solid var(--line);
+    background: rgba(18, 13, 34, 0.9); color: var(--ink); cursor: pointer;
+    transition: border-color 0.14s ease, color 0.14s ease;
+  }
+  .btn-ghost:hover { border-color: var(--cyan); color: var(--cyan); }
+
+  .menu-links { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+
+  /* Tarot Relic Draft */
+  .relic-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+  .tarot {
+    padding: 18px 14px; border-radius: 14px; background: #140e28;
+    border: 1.5px solid var(--line-gold); display: flex; flex-direction: column;
+    align-items: center; text-align: center; gap: 10px; cursor: pointer;
+    transition: transform 0.16s ease, border-color 0.16s ease;
+  }
+  .tarot:hover { transform: translateY(-5px); border-color: var(--gold); }
+  .tarot-ico { width: 56px; height: 56px; border-radius: 50%; border: 1px solid var(--line-gold); padding: 9px; background: #0a0618; }
+  .tarot-ico svg { width: 100%; height: 100%; }
+  .tarot-name { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: var(--gold); }
+  .tarot-stack { font-size: 11px; font-weight: 700; color: var(--cyan); }
+  .tarot-desc { font-size: 13px; line-height: 1.4; color: var(--ink); }
+  .tarot-key { margin-top: auto; font-size: 11px; color: var(--muted); }
+
+  /* Bestiary */
+  .bestiary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+  .b-card {
+    background: #120c24; border: 1px solid var(--line); border-radius: 12px; padding: 14px 12px;
+    display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px;
+  }
+  .b-card.boss { border-color: rgba(255, 62, 108, 0.55); background: #1b0b1e; }
+  .b-art { width: 104px; height: 104px; padding: 8px; overflow: hidden; display: grid; place-items: center; }
+  .b-art svg { width: 100%; height: 100%; }
+  .b-name { font-family: var(--font-display); font-size: 14px; font-weight: 700; color: var(--gold); }
+  .b-role { font-size: 10.5px; font-weight: 700; color: var(--cyan); text-transform: uppercase; letter-spacing: 0.08em; }
+  .b-lore { font-size: 12px; color: var(--muted); line-height: 1.38; }
+  .b-stats { margin-top: auto; padding-top: 4px; font-size: 11px; font-weight: 700; color: var(--ink); }
+
+  /* Settings & Guide & Game Over */
+  .set-list { display: flex; flex-direction: column; gap: 12px; }
+  .set-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 14px; border-radius: 10px; background: #0a0717; border: 1px solid var(--line);
+  }
+  .set-row label { font-size: 14px; font-weight: 600; }
+  .set-row input[type="range"] { width: 155px; accent-color: var(--gold); cursor: pointer; }
+  .toggle {
+    position: relative; width: 44px; height: 24px; border-radius: 99px;
+    background: rgba(255,255,255,0.14); border: 1px solid var(--line); cursor: pointer;
+  }
+  .toggle::after {
+    content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+    border-radius: 50%; background: #fff; transition: transform 0.16s ease;
+  }
+  .toggle.on { background: #1c8f52; border-color: var(--emerald); }
+  .toggle.on::after { transform: translateX(20px); }
+
+  .guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .guide-box { background: #0b0719; border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .guide-box h3 { font-family: var(--font-display); font-size: 14px; color: var(--gold); margin-bottom: 6px; }
+  .guide-box ul { padding-left: 16px; font-size: 13px; color: var(--muted); line-height: 1.48; }
+  .guide-box b { color: var(--ink); }
+
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(132px, 1fr)); gap: 10px; margin: 16px 0; }
+  .stat-tile { background: #0a0717; border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+  .stat-lbl { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+  .stat-v { font-family: var(--font-display); font-size: 19px; font-weight: 700; color: var(--gold); margin-top: 2px; }
+
+  @media (max-width: 720px) {
+    .relic-grid, .diff-row { grid-template-columns: 1fr; }
+    #hero-wrap { right: 3%; bottom: 27%; }
+    .ab-btn { min-width: 106px; padding: 5px 8px 7px; }
+    .portrait-ring { width: 42px; height: 42px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- =========================================================
+     SHARED REUSABLE SVG GRADIENTS (Zero per-entity <defs> bloat!)
+     ========================================================= -->
+<svg width="0" height="0" style="position:absolute;pointer-events:none;" aria-hidden="true">
+  <defs>
+    <!-- Lumina -->
+    <radialGradient id="g-skin" cx="46%" cy="40%" r="60%"><stop offset="0%" stop-color="#fff4f0"/><stop offset="72%" stop-color="#f8dcd6"/><stop offset="100%" stop-color="#dfb5b2"/></radialGradient>
+    <linearGradient id="g-hair" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0%" stop-color="#f2ecff"/><stop offset="50%" stop-color="#c9b8f2"/><stop offset="100%" stop-color="#7c68b3"/></linearGradient>
+    <linearGradient id="g-hood" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#2e1f54"/><stop offset="60%" stop-color="#191033"/><stop offset="100%" stop-color="#0d081c"/></linearGradient>
+    <linearGradient id="g-cloak" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#c91f4d"/><stop offset="100%" stop-color="#5e0c25"/></linearGradient>
+    <linearGradient id="g-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff4bd"/><stop offset="50%" stop-color="#ffde7a"/><stop offset="100%" stop-color="#b8761c"/></linearGradient>
+    <linearGradient id="g-iris" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#2b1969"/><stop offset="50%" stop-color="#4e59e8"/><stop offset="100%" stop-color="#7cf0ff"/></linearGradient>
+    <linearGradient id="g-blade" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="40%" stop-color="#8ae8ff"/><stop offset="100%" stop-color="#2a48a8"/></linearGradient>
+    <radialGradient id="g-crystal" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff"/><stop offset="50%" stop-color="#5ce1ff"/><stop offset="100%" stop-color="#c06cff" stop-opacity="0"/></radialGradient>
+    <!-- Enemies & Bosses -->
+    <radialGradient id="g-arm" cx="40%" cy="32%" r="65%"><stop offset="0%" stop-color="#5e5287"/><stop offset="58%" stop-color="#2a2247"/><stop offset="100%" stop-color="#110c21"/></radialGradient>
+    <linearGradient id="g-plume" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff6b96"/><stop offset="100%" stop-color="#8c143c"/></linearGradient>
+    <linearGradient id="g-scarf" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ff3e6c"/><stop offset="100%" stop-color="#871034"/></linearGradient>
+    <radialGradient id="g-fur" cx="45%" cy="35%" r="68%"><stop offset="0%" stop-color="#473573"/><stop offset="58%" stop-color="#22173d"/><stop offset="100%" stop-color="#0d081c"/></radialGradient>
+    <linearGradient id="g-horn" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#fff8e6"/><stop offset="100%" stop-color="#968166"/></linearGradient>
+    <linearGradient id="g-ghost" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f2e6ff" stop-opacity="0.95"/><stop offset="55%" stop-color="#c08cff" stop-opacity="0.82"/><stop offset="100%" stop-color="#5d2fa8" stop-opacity="0.16"/></linearGradient>
+    <linearGradient id="g-hat" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3c226e"/><stop offset="100%" stop-color="#120826"/></linearGradient>
+    <radialGradient id="g-doll" cx="45%" cy="40%" r="60%"><stop offset="0%" stop-color="#ebe3f7"/><stop offset="100%" stop-color="#b5a3cc"/></radialGradient>
+    <linearGradient id="g-bblade" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffffff"/><stop offset="40%" stop-color="#d296ff"/><stop offset="100%" stop-color="#331166"/></linearGradient>
+    <linearGradient id="g-mantle" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#a61640"/><stop offset="100%" stop-color="#1d0414"/></linearGradient>
+    <radialGradient id="g-bone" cx="45%" cy="38%" r="62%"><stop offset="0%" stop-color="#fff8fa"/><stop offset="100%" stop-color="#a890b5"/></radialGradient>
+    <radialGradient id="g-void" cx="46%" cy="38%" r="64%"><stop offset="0%" stop-color="#3c1b6e"/><stop offset="60%" stop-color="#15082e"/><stop offset="100%" stop-color="#05020d"/></radialGradient>
+    <radialGradient id="g-core" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffffff"/><stop offset="40%" stop-color="#ffde7a"/><stop offset="72%" stop-color="#ff3e6c"/><stop offset="100%" stop-color="#c06cff" stop-opacity="0"/></radialGradient>
+  </defs>
+</svg>
+
+<div id="stage">
+  <div id="camera-rig">
+    <!-- Lightweight Parallax Gothic Backdrop -->
+    <svg id="backdrop-svg" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <linearGradient id="skyN" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#05030b"/><stop offset="50%" stop-color="#0f0924"/><stop offset="100%" stop-color="#181130"/></linearGradient>
+        <linearGradient id="skyE" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#0a020b"/><stop offset="50%" stop-color="#28071e"/><stop offset="100%" stop-color="#3e0c25"/></linearGradient>
+        <radialGradient id="mHalo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#e8e2ff" stop-opacity="0.65"/><stop offset="35%" stop-color="#8a74db" stop-opacity="0.22"/><stop offset="100%" stop-color="#05030b" stop-opacity="0"/></radialGradient>
+        <radialGradient id="eHalo" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ff3e6c" stop-opacity="0.82"/><stop offset="35%" stop-color="#b81242" stop-opacity="0.34"/><stop offset="100%" stop-color="#0a020b" stop-opacity="0"/></radialGradient>
+        <linearGradient id="stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#1b1530"/><stop offset="40%" stop-color="#120d22"/><stop offset="100%" stop-color="#06040f"/></linearGradient>
+        <radialGradient id="bGlow" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#ffde7a" stop-opacity="0.58"/><stop offset="50%" stop-color="#ff6b2b" stop-opacity="0.18"/><stop offset="100%" stop-color="#ff3e6c" stop-opacity="0"/></radialGradient>
+      </defs>
+
+      <rect width="1920" height="1080" fill="url(#skyN)"/>
+      <rect class="sky-eclipse" width="1920" height="1080" fill="url(#skyE)"/>
+
+      <!-- Compact Starfield (28 crisp stars) -->
+      <g id="stars-layer"></g>
+
+      <!-- Full Moon / Blood Moon Eclipse -->
+      <g transform="translate(1330, 215)">
+        <g class="moon-normal">
+          <circle r="280" fill="url(#mHalo)"/>
+          <circle r="90" fill="#eee8ff"/>
+          <ellipse cx="-24" cy="-16" rx="18" ry="12" fill="#c7bde6" opacity="0.45"/>
+          <ellipse cx="26" cy="20" rx="22" ry="16" fill="#beb2e0" opacity="0.36"/>
+        </g>
+        <g class="moon-eclipse">
+          <circle r="350" fill="url(#eHalo)"/>
+          <circle r="96" fill="#ff3e6c"/>
+          <circle r="90" fill="#09020e" stroke="#ffde7a" stroke-width="3"/>
+        </g>
+      </g>
+
+      <!-- Slow Drifting Clouds -->
+      <g class="cloud-slow" opacity="0.38">
+        <path d="M-80 285 Q60 225 220 260 Q390 210 560 265 Q760 230 960 285 L960 360 L-80 360 Z" fill="#1b1338"/>
+        <path d="M880 285 Q1020 225 1180 260 Q1350 210 1520 265 Q1720 230 1920 285 L1920 360 L880 360 Z" fill="#1b1338"/>
+        <path d="M1840 285 Q1980 225 2140 260 Q2310 210 2480 265 Q2680 230 2880 285 L2880 360 L1840 360 Z" fill="#1b1338"/>
+      </g>
+
+      <!-- Distant Mountains -->
+      <path d="M0 720 L190 500 L440 430 L740 570 L1050 405 L1360 550 L1640 420 L1920 555 L1920 790 L0 790 Z" fill="#130e27"/>
+      <path d="M0 745 L260 590 L660 535 L1080 635 L1420 520 L1920 580 L1920 790 L0 790 Z" fill="#0d091c"/>
+
+      <!-- Ruined Gothic Cathedral -->
+      <g transform="translate(260, 260)">
+        <path d="M70 465 L70 258 L112 215 L112 152 L140 72 L168 152 L168 215 L235 215 L256 120 L278 24 L300 120 L322 215 L390 215 L390 162 L416 112 L442 162 L448 250 L485 275 L485 465 Z" fill="#110c24"/>
+        <path d="M278 24 V0 M270 10 H286" stroke="#2c2254" stroke-width="3"/>
+        <g class="win-flicker" fill="#ffb84d">
+          <circle cx="278" cy="255" r="22"/>
+          <path d="M132 295 Q140 268 148 295 V352 H132 Z"/>
+          <path d="M238 330 Q246 302 254 330 V390 H238 Z"/>
+          <path d="M302 330 Q310 302 318 330 V390 H302 Z"/>
+          <path d="M406 305 Q414 280 422 305 V356 H406 Z"/>
+        </g>
+        <path d="M278 233 V277 M256 255 H300" stroke="#110c24" stroke-width="3"/>
+        <path d="M248 465 V408 Q278 370 308 408 V465 Z" fill="#06030d"/>
+      </g>
+
+      <!-- Foreground Gnarled Trees -->
+      <path d="M-20 760 Q45 640 62 535 Q72 480 26 425 Q66 456 86 485 Q108 430 164 385 Q122 442 114 495 Q158 486 205 462 Q150 515 114 545 Q100 645 128 760 Z" fill="#080513"/>
+      <path d="M1940 760 Q1875 635 1852 525 Q1832 468 1768 438 Q1825 454 1852 484 Q1864 420 1818 365 Q1875 415 1888 482 Q1924 452 1955 435 V760 Z" fill="#080513"/>
+
+      <!-- Stone Arena Path -->
+      <rect y="710" width="1920" height="370" fill="url(#stone)"/>
+      <path d="M0 710 H1920" stroke="#312557" stroke-width="3.5"/>
+      <path d="M0 770 H1920 M0 850 H1920 M240 710 L170 860 M620 710 L590 860 M1020 710 L1035 860 M1420 710 L1475 860" stroke="#080512" stroke-width="2.2" opacity="0.72"/>
+
+      <!-- Boss Eclipse Glowing Crimson Rune Cracks -->
+      <g class="rune-cracks" stroke="#ff3e6c" stroke-width="2.8" fill="none" stroke-linecap="round">
+        <path d="M160 805 L240 780 L330 808 L410 778 M610 830 L705 795 L810 822 L890 788 M1040 805 L1145 776 L1245 812 L1350 782 M1460 826 L1560 792 L1680 818"/>
+        <ellipse cx="960" cy="818" rx="210" ry="30" stroke-dasharray="14 10" opacity="0.72"/>
+      </g>
+
+      <!-- Flickering Braziers -->
+      <g transform="translate(155, 620)">
+        <circle cy="-10" r="82" fill="url(#bGlow)"/>
+        <path d="M-20 96 L-14 12 H14 L20 96 Z" fill="#130e24"/>
+        <path d="M-28 0 Q0 20 28 0 L20 16 H-20 Z" fill="#251b42"/>
+        <path class="flame" d="M-13 2 Q-18 -22 0 -46 Q16 -22 13 2 Z" fill="#ff9e36"/>
+        <path class="flame" d="M-6 2 Q-8 -14 1 -28 Q10 -14 6 2 Z" fill="#fff5c0"/>
+      </g>
+      <g transform="translate(1760, 620)">
+        <circle cy="-10" r="82" fill="url(#bGlow)"/>
+        <path d="M-20 96 L-14 12 H14 L20 96 Z" fill="#130e24"/>
+        <path d="M-28 0 Q0 20 28 0 L20 16 H-20 Z" fill="#251b42"/>
+        <path class="flame" d="M-13 2 Q-18 -22 0 -46 Q16 -22 13 2 Z" fill="#ff9e36"/>
+        <path class="flame" d="M-6 2 Q-8 -14 1 -28 Q10 -14 6 2 Z" fill="#fff5c0"/>
+      </g>
+    </svg>
+
+    <div id="tension-shade"></div>
+    <div id="sky-flash"></div>
+    <div class="fog-band"></div>
+
+    <div id="arena-layer">
+      <div id="enemies-layer"></div>
+      <div id="hero-wrap"></div>
+    </div>
+  </div>
+
+  <canvas id="vfx-canvas"></canvas>
+  <div id="float-layer"></div>
+  <div id="overdrive-frame"></div>
+  <div id="danger-vignette"></div>
+
+  <div id="wave-banner">
+    <div class="b-title" id="banner-title">WAVE 1</div>
+    <div class="b-sub" id="banner-sub">THE ECLIPSE AWAKENS</div>
+  </div>
+
+  <input id="mobile-type-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" aria-label="Spell typing input" />
+
+  <!-- =========================================================
+       SLEEK, BREATHABLE HUD
+       ========================================================= -->
+  <div id="hud">
+    <div class="hud-top">
+      <div>
+        <div class="hero-pill">
+          <div class="portrait-ring">
+            <div id="hud-portrait-svg"></div>
+            <span class="lvl-chip" id="hud-lvl">LV 1</span>
+          </div>
+          <div class="hero-bars">
+            <div class="hero-bar-head">
+              <span class="h-name">LUMINA</span>
+              <span id="hud-hp-text">100 / 100</span>
+            </div>
+            <div class="bar-bg"><div class="bar-hp" id="hud-hp-bar"></div></div>
+            <div class="bar-bg xp"><div class="bar-xp" id="hud-xp-bar"></div></div>
+          </div>
+        </div>
+        <div id="hud-relics"></div>
+      </div>
+
+      <div class="hud-center">
+        <div class="wave-pill">
+          <span class="wave-num" id="hud-wave">WAVE 1</span>
+          <span class="wave-foes" id="hud-rem">FOES 4</span>
+        </div>
+        <div id="boss-bar-wrap">
+          <div class="boss-head">
+            <span id="boss-bar-name">THE VOID KNIGHT</span>
+            <span id="boss-bar-phase">PHASE I</span>
+          </div>
+          <div class="boss-track">
+            <div class="boss-fill" id="boss-bar-fill"></div>
+            <div class="boss-mark" style="left:40%"></div>
+            <div class="boss-mark" style="left:70%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="score-pill">
+          <div class="score-val" id="hud-score">0</div>
+          <div class="score-meta">
+            <span id="hud-combo">0 · 1.0x</span>
+            <span>WPM <b id="hud-wpm">0</b></span>
+            <span>ACC <b id="hud-acc">100%</b></span>
+          </div>
+        </div>
+        <button class="icon-btn" id="btn-pause" title="Pause (Esc)">⏸</button>
+        <button class="icon-btn" id="btn-hud-settings" title="Settings">⚙</button>
+      </div>
+    </div>
+
+    <div class="hud-bottom">
+      <div id="spell-console" title="Tap to type on mobile · Tab to switch target">
+        <div id="console-target-label">ACTIVE INCANTATION</div>
+        <div id="console-word"></div>
+      </div>
+
+      <div class="abilities-row">
+        <button class="ab-btn" id="ab-mend" style="--ab-c:#58f59b" data-ab="mend">
+          <span class="ab-key">1</span>
+          <span class="ab-txt"><span class="ab-title">Blood Mend</span><span class="ab-sub" id="ab-mend-cost">500 · +30 HP</span></span>
+          <span class="ab-bar" id="ab-mend-bar"></span>
+        </button>
+        <button class="ab-btn" id="ab-frost" style="--ab-c:#5ce1ff" data-ab="frost">
+          <span class="ab-key">2</span>
+          <span class="ab-txt"><span class="ab-title">Frost Nova</span><span class="ab-sub" id="ab-frost-cost">600 · Slow</span></span>
+          <span class="ab-bar" id="ab-frost-bar"></span>
+        </button>
+        <button class="ab-btn" id="ab-smite" style="--ab-c:#c06cff" data-ab="smite">
+          <span class="ab-key">3</span>
+          <span class="ab-txt"><span class="ab-title">Chain Smite</span><span class="ab-sub" id="ab-smite-cost">900 · AoE</span></span>
+          <span class="ab-bar" id="ab-smite-bar"></span>
+        </button>
+        <button class="ab-btn" id="ab-overdrive" style="--ab-c:#ffde7a" data-ab="overdrive">
+          <span class="ab-key">SPACE</span>
+          <span class="ab-txt"><span class="ab-title">Overdrive</span><span class="ab-sub" id="ab-od-text">0%</span></span>
+          <span class="ab-bar" id="ab-od-bar"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       TITLE OVERLAY
+       ========================================================= -->
+  <div class="overlay active" id="ov-title">
+    <div class="modal title-card">
+      <div class="logo">SPELL IT!</div>
+      <div class="subtitle">Eclipse of the Void</div>
+      <div class="title-hero" id="title-hero-art"></div>
+
+      <div class="records-row">
+        <span>BEST SCORE<b id="rec-score">0</b></span>
+        <span>BEST WAVE<b id="rec-wave">0</b></span>
+        <span>HIGHEST WPM<b id="rec-wpm">0</b></span>
+      </div>
+
+      <div class="diff-row">
+        <button class="diff-btn" data-diff="acolyte"><div class="diff-name">Acolyte</div><div class="diff-desc">0.8x Speed · 0.8x Score</div></button>
+        <button class="diff-btn selected" data-diff="knight"><div class="diff-name">Knight</div><div class="diff-desc">1.0x Standard</div></button>
+        <button class="diff-btn" data-diff="nightmare"><div class="diff-name">Nightmare</div><div class="diff-desc">1.28x Speed · 1.5x Score</div></button>
+      </div>
+
+      <button class="btn-main" id="btn-start">ENTER THE ECLIPSE</button>
+
+      <div class="menu-links">
+        <button class="btn-ghost" id="btn-open-bestiary">Bestiary</button>
+        <button class="btn-ghost" id="btn-open-guide">How to Play</button>
+        <button class="btn-ghost" id="btn-open-settings">Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- DARK RELIC DRAFT (populated lazily between waves) -->
+  <div class="overlay" id="ov-relics">
+    <div class="modal" style="text-align:center;">
+      <div class="modal-title" id="relic-header">CLAIM A DARK RELIC</div>
+      <p style="color:var(--muted); margin-top:4px; font-size:13.5px;">Choose 1 permanent upgrade (click or press 1, 2, 3)</p>
+      <div class="relic-grid" id="relic-cards"></div>
+    </div>
+  </div>
+
+  <!-- BESTIARY (populated lazily on first open!) -->
+  <div class="overlay" id="ov-bestiary">
+    <div class="modal">
+      <div class="modal-head">
+        <span class="modal-title">GOTHIC BESTIARY</span>
+        <button class="btn-ghost" data-close="ov-bestiary">Close</button>
+      </div>
+      <div class="bestiary-grid" id="bestiary-grid"></div>
+    </div>
+  </div>
+
+  <!-- HOW TO PLAY -->
+  <div class="overlay" id="ov-guide">
+    <div class="modal">
+      <div class="modal-head">
+        <span class="modal-title">GRIMOIRE OF COMBAT</span>
+        <button class="btn-ghost" data-close="ov-guide">Close</button>
+      </div>
+      <div class="guide-grid">
+        <div class="guide-box">
+          <h3>Typing &amp; Targeting</h3>
+          <ul>
+            <li>Type a foe's word to launch an <b>Arcane Slash</b>.</li>
+            <li>At letter 0, type any other foe's cyan first letter, press <b>Tab</b>, or click them to switch targets.</li>
+            <li><b>Backspace</b> undoes typed letters.</li>
+          </ul>
+        </div>
+        <div class="guide-box">
+          <h3>Perfect Spells &amp; Relics</h3>
+          <ul>
+            <li>Zero typos deals a <b>Perfect Crit</b>, bonus score &amp; extra Overdrive charge.</li>
+            <li>Draft 1 of 3 stackable <b>Dark Relics</b> after every wave.</li>
+            <li>Every 5th wave summons a <b>Blood Moon Boss</b> with phase shifts at 70% &amp; 40% HP.</li>
+          </ul>
+        </div>
+        <div class="guide-box">
+          <h3>Spellbook Hotkeys</h3>
+          <ul>
+            <li><b>[1] Blood Mend (500):</b> +30 HP.</li>
+            <li><b>[2] Frost Nova (600):</b> AoE knockback &amp; slow.</li>
+            <li><b>[3] Chain Smite (900):</b> Heavy arcing lightning.</li>
+            <li><b>[Space] Overdrive:</b> 7s slow-mo &amp; 2x damage.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS (includes Reduced Effects toggle) -->
+  <div class="overlay" id="ov-settings">
+    <div class="modal modal-sm" style="text-align:left;">
+      <div class="modal-head">
+        <span class="modal-title">SETTINGS</span>
+        <button class="btn-ghost" data-close="ov-settings">Close</button>
+      </div>
+      <div class="set-list">
+        <div class="set-row"><label for="set-music">Music &amp; Drone</label><input type="range" id="set-music" min="0" max="1" step="0.05"/></div>
+        <div class="set-row"><label for="set-sfx">Combat SFX</label><input type="range" id="set-sfx" min="0" max="1" step="0.05"/></div>
+        <div class="set-row"><label for="set-ambient">Horror Ambient</label><input type="range" id="set-ambient" min="0" max="1" step="0.05"/></div>
+        <div class="set-row"><label for="set-heartbeat">Heartbeat</label><input type="range" id="set-heartbeat" min="0" max="1" step="0.05"/></div>
+        <div class="set-row"><label>Dynamic Horror Audio</label><div class="toggle on" id="tog-horror" role="switch" tabindex="0"></div></div>
+        <div class="set-row"><label>Camera Shake</label><div class="toggle on" id="tog-shake" role="switch" tabindex="0"></div></div>
+        <div class="set-row"><label>Reduced Effects (Low-FX)</label><div class="toggle" id="tog-lowfx" role="switch" tabindex="0"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- PAUSE -->
+  <div class="overlay" id="ov-pause">
+    <div class="modal modal-sm">
+      <div class="modal-title" style="margin-bottom:18px;">ECLIPSE PAUSED</div>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button class="btn-main" id="btn-resume">RESUME</button>
+        <button class="btn-ghost" id="btn-pause-settings">Settings</button>
+        <button class="btn-ghost" id="btn-pause-restart">Restart Run</button>
+        <button class="btn-ghost" id="btn-pause-menu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="overlay" id="ov-gameover">
+    <div class="modal" style="width:min(94vw,600px); text-align:center;">
+      <div class="modal-title" style="color:var(--crimson); font-size:28px;">THE VOID CONSUMED YOU</div>
+      <p id="go-record-msg" style="color:var(--gold); font-weight:700; margin-top:4px; min-height:18px;"></p>
+      <div class="stats-grid" id="go-stats"></div>
+      <div id="go-relics-list" style="display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin-bottom:18px;"></div>
+      <div style="display:flex; justify-content:center; gap:12px;">
+        <button class="btn-main" id="btn-try-again">TRY AGAIN</button>
+        <button class="btn-ghost" id="btn-go-menu">Main Menu</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================================
+     MODULE 1: CONFIG & DARK-FANTASY WORD POOLS
+     ========================================================================= */
+  const CONFIG = {
+    DIFFICULTIES: {
+      acolyte:   { speedMult: 0.80, dmgMult: 0.80, hpMult: 0.88, scoreMult: 0.80 },
+      knight:    { speedMult: 1.00, dmgMult: 1.00, hpMult: 1.00, scoreMult: 1.00 },
+      nightmare: { speedMult: 1.28, dmgMult: 1.25, hpMult: 1.18, scoreMult: 1.50 }
+    },
+    LANES: [
+      { bottomPct: 30.5, scale: 0.86, z: 13 },
+      { bottomPct: 25.5, scale: 0.94, z: 14 },
+      { bottomPct: 21.0, scale: 1.02, z: 15 }
+    ],
+    ABILITIES: {
+      mend:      { cost: 500, cd: 8.0,  heal: 30 },
+      frost:     { cost: 600, cd: 10.0, dmg: 26, slow: 0.35, slowDur: 4.5, kb: 120 },
+      smite:     { cost: 900, cd: 13.0, dmg: 64, kb: 70 },
+      overdrive: { dur: 7.0,  dmgMult: 2.0, slowFactor: 0.38 }
+    },
+    REC_KEY: 'spellit_eclipse_records_v1',
+    SET_KEY: 'spellit_eclipse_settings_v1'
+  };
+
+  const WORDS = {
+    easy: 'dusk void rune mist fang claw ash hex bane wisp grim veil gloom crypt doom pyre soul tomb crow moth pale bone scar oath dread shade chill spark flare moon star ward rift mire thorn curse ghoul fable ember frost gaze howl iron jinx knell lure murk noct orb pact quill raven sigh toll umbra vial wyrm zeal echo'.split(' '),
+    medium: 'eclipse phantom lantern specter crimson velvet chalice shroud coven oracle tempest shatter whisper wraith gothic scepter citadel altar omen cinder banish ritual serpent reaper arcane astral blight carven dagger eldritch falter garnet hallow incant jester kindle lurker malice nebula occult plague quiver ravage sable talisman unholy vortex warden zephyr nocturne mystic solace silver shadow mirror cursed vessel sigil abyssal'.split(' '),
+    hard: 'labyrinth cathedral nightmare necromancy starlight moonstone obsidian requiem covenant moonlight soulbound bloodmoon frostbite spellblade harbinger cataclysm silhouette grimoire enchanted forbidden ethereal spectral maelstrom crescendo twilight sanctuary phantasm revenant seraphim voidwalker darkflame quicksilver executioner shadowstep chronicle alchemist behemoth dominion exorcism gargoyle hexblade immortal judgment leviathan monolith netherworld'.split(' '),
+    boss: 'annihilation eclipsebound constellation transcendence catastrophic shadowmancer obliteration bloodlantern voidsovereign starlightedge incandescent phantasmagoria abyssalcrown crimsonrequiem nightfalloath soulshatterer eternaleclipse dimensionalrift nethertempest celestialruin eldritchchorus twilightverdict obsidianthrone sanctumbreaker whisperingvoid arcaneoverload'.split(' '),
+    recent: [],
+    pick(poolName, avoidLetters) {
+      const pool = this[poolName] || this.medium;
+      const avoid = new Set(avoidLetters || []);
+      let list = pool.filter(w => !this.recent.includes(w) && !avoid.has(w[0]));
+      if (!list.length) list = pool.filter(w => !avoid.has(w[0]));
+      if (!list.length) list = pool.filter(w => !this.recent.includes(w));
+      if (!list.length) list = pool;
+      const w = list[(Math.random() * list.length) | 0];
+      this.recent.push(w);
+      if (this.recent.length > 16) this.recent.shift();
+      return w;
+    }
+  };
+
+  /* =========================================================================
+     MODULE 2: STREAMLINED ORGANIC CHIBI SVG ART (Shared #g-* Gradients)
+     ========================================================================= */
+  const SVG_ART = (() => {
+    const eliteCrown = (cy) => `
+      <ellipse cx="100" cy="186" rx="62" ry="14" fill="none" stroke="#c06cff" stroke-width="2.6" stroke-dasharray="10 7" opacity="0.82"/>
+      <g transform="translate(100,${cy})">
+        <path d="M-22 10 L-26 -8 L-10 2 L0 -14 L10 2 L26 -8 L22 10 Z" fill="url(#g-gold)" stroke="#2b124d" stroke-width="1.8" stroke-linejoin="round"/>
+        <circle cx="0" cy="-2" r="3.6" fill="#c06cff"/>
+      </g>`;
+
+    const luminaFace = () => `
+      <path d="M70 84 C70 50 92 38 116 38 C142 38 158 56 158 88 C158 118 136 135 111 135 C86 135 70 116 70 84 Z" fill="url(#g-skin)" stroke="#b3888b" stroke-width="1.5"/>
+      <ellipse cx="81" cy="106" rx="9.5" ry="5" fill="#ff789e" opacity="0.46"/>
+      <ellipse cx="136" cy="106" rx="9.5" ry="5" fill="#ff789e" opacity="0.46"/>
+      <g class="expr-normal">
+        <g class="eye-blink">
+          <ellipse cx="89" cy="91" rx="11" ry="13" fill="#fff"/>
+          <ellipse cx="88" cy="92" rx="9.2" ry="11" fill="url(#g-iris)"/>
+          <ellipse cx="88" cy="94" rx="4.8" ry="5.8" fill="#170b38"/>
+          <path d="M76 86 C82 76 96 76 102 85" fill="none" stroke="#1b0e36" stroke-width="3.8" stroke-linecap="round"/>
+          <circle cx="84" cy="86" r="3.4" fill="#fff"/><circle cx="93" cy="97" r="1.8" fill="#d9f9ff"/>
+          <ellipse cx="127" cy="91" rx="11" ry="13" fill="#fff"/>
+          <ellipse cx="126" cy="92" rx="9.2" ry="11" fill="url(#g-iris)"/>
+          <ellipse cx="126" cy="94" rx="4.8" ry="5.8" fill="#170b38"/>
+          <path d="M114 85 C120 76 134 76 140 86" fill="none" stroke="#1b0e36" stroke-width="3.8" stroke-linecap="round"/>
+          <circle cx="122" cy="86" r="3.4" fill="#fff"/><circle cx="131" cy="97" r="1.8" fill="#d9f9ff"/>
+        </g>
+        <path d="M103 114 Q108 117 113 114" fill="none" stroke="#8c5460" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <g class="expr-happy">
+        <path d="M78 93 Q89 79 100 93 M116 93 Q127 79 138 93" fill="none" stroke="#221242" stroke-width="3.6" stroke-linecap="round"/>
+        <path d="M100 112 Q108 122 116 112 Z" fill="#ff6b8b" stroke="#8c3f52" stroke-width="1.5"/>
+      </g>
+      <g class="expr-hurt">
+        <path d="M80 84 L96 92 L80 99 M136 84 L120 92 L136 99" fill="none" stroke="#221242" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M79 98 C75 104 76 109 80 109 C83 109 83 104 79 98 Z M137 98 C133 104 134 109 138 109 C141 109 141 104 137 98 Z" fill="#7ae9ff"/>
+        <path d="M102 118 Q108 112 114 118" fill="none" stroke="#8c4452" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <path d="M68 88 C66 56 86 34 116 34 C146 34 162 56 160 92 C155 76 149 64 142 58 C144 74 138 84 132 88 C130 72 124 62 118 56 C116 74 108 86 101 90 C100 72 95 62 88 58 C84 72 76 82 68 88 Z" fill="url(#g-hair)" stroke="#5b498c" stroke-width="1.5"/>
+      <path d="M84 52 Q112 42 140 54" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" opacity="0.6"/>`;
+
+    function luminaFull() {
+      return `<svg viewBox="0 0 220 260">
+        <ellipse cx="118" cy="242" rx="54" ry="11" fill="#04020a" opacity="0.65"/>
+        <g class="hero-bob">
+          <g class="hero-cape">
+            <path d="M108 118 C156 126 190 156 198 214 C180 208 168 220 150 214 C134 222 118 210 100 218 Z" fill="url(#g-cloak)" stroke="#120824" stroke-width="2.2"/>
+            <path d="M114 114 C162 122 194 148 202 204 C184 198 172 208 156 202 C142 209 130 198 116 204 Z" fill="url(#g-hood)" stroke="#3e2c70" stroke-width="1.8"/>
+            <path d="M122 196 Q156 188 194 198" fill="none" stroke="url(#g-gold)" stroke-width="2" stroke-linecap="round"/>
+          </g>
+          <path d="M98 76 C142 74 166 108 168 156 C150 162 124 160 108 148 Z" fill="url(#g-hair)" stroke="#4c3d7a" stroke-width="1.8"/>
+          <path d="M92 200 C88 216 82 226 80 234 C82 240 102 240 108 236 L110 202 Z M122 200 L125 234 C128 240 146 240 150 234 L141 200 Z" fill="#17102c" stroke="#080512" stroke-width="2"/>
+          <path d="M92 138 C106 132 128 132 140 140 C148 164 156 188 160 204 C140 210 98 210 78 202 C82 184 88 160 92 138 Z" fill="url(#g-hood)" stroke="#0d071c" stroke-width="2.2"/>
+          <path d="M104 140 Q114 168 106 196 Q116 200 124 196 Q118 168 124 140 Z" fill="#efe9ff" opacity="0.9"/>
+          <path d="M81 198 Q118 208 157 198" fill="none" stroke="url(#g-gold)" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M90 165 Q116 173 144 165 L146 174 Q116 182 88 174 Z" fill="#251640" stroke="url(#g-gold)" stroke-width="1.4"/>
+          <path d="M114 140 L118 148 L126 150 L118 153 L114 160 L110 153 L102 150 L110 148 Z" fill="#5ce1ff" stroke="url(#g-gold)" stroke-width="1.3"/>
+          <g class="hero-sword-arm">
+            <path d="M74 156 C52 134 26 98 14 54 C30 74 52 104 82 146 Z" fill="url(#g-blade)" stroke="#fff" stroke-width="1.4"/>
+            <path d="M62 166 C66 150 78 140 94 140 C83 149 82 158 88 168 Z" fill="url(#g-gold)" stroke="#4f2f08" stroke-width="1.4"/>
+            <path d="M78 158 L94 176" stroke="#281847" stroke-width="5.2" stroke-linecap="round"/>
+            <circle class="sword-crystal-glow" cx="76" cy="154" r="14" fill="url(#g-crystal)" opacity="0.55"/>
+            <path d="M76 146 L81 154 L76 162 L71 154 Z" fill="#fff" stroke="#5ce1ff" stroke-width="1.4"/>
+            <circle cx="84" cy="166" r="7.5" fill="url(#g-skin)" stroke="#9a7278" stroke-width="1.3"/>
+          </g>
+          <g transform="translate(0,2)">
+            <path d="M56 76 C56 30 92 14 126 16 C160 18 182 50 178 96 C174 126 150 144 114 142 C78 140 56 116 56 76 Z" fill="url(#g-hood)" stroke="#47357d" stroke-width="2.2"/>
+            <path d="M70 40 C50 22 36 22 26 32 C40 36 46 44 40 52 C52 50 60 54 64 62 Z M156 38 C176 20 192 22 202 34 C188 37 182 45 186 54 C174 52 166 56 162 64 Z" fill="url(#g-hood)" stroke="url(#g-gold)" stroke-width="1.6"/>
+            <path d="M64 88 C62 46 88 26 118 26 C148 26 168 48 166 94" fill="none" stroke="url(#g-gold)" stroke-width="2.4" stroke-linecap="round"/>
+            ${luminaFace()}
+            <path d="M70 80 C62 102 64 128 74 146 C77 132 80 118 78 98 Z M156 80 C166 104 164 132 152 148 C150 132 147 116 148 96 Z" fill="url(#g-hair)" stroke="#5b498c" stroke-width="1.4"/>
+          </g>
+        </g>
+      </svg>`;
+    }
+
+    function luminaPortrait() {
+      return `<svg viewBox="50 18 126 126">
+        <path d="M56 76 C56 30 92 14 126 16 C160 18 182 50 178 96 C174 126 150 146 114 146 C78 144 56 116 56 76 Z" fill="url(#g-hood)" stroke="url(#g-gold)" stroke-width="2.4"/>
+        ${luminaFace()}
+      </svg>`;
+    }
+
+    function enemyByType(type, isElite = false) {
+      switch (type) {
+        case 'soldier':
+          return `<svg viewBox="0 0 200 210">
+            <ellipse cx="100" cy="192" rx="44" ry="9" fill="#04020a" opacity="0.62"/>
+            <path d="M84 114 C50 120 26 142 22 176 C44 172 60 178 76 172 Z" fill="#6b1235" stroke="#18081c" stroke-width="2"/>
+            <path d="M74 170 C72 184 74 190 88 190 C96 190 96 178 94 170 Z M108 170 C106 184 110 190 126 190 C134 189 130 178 124 170 Z" fill="#18122b"/>
+            <path d="M68 118 C64 148 70 176 100 176 C130 176 136 148 132 118 C118 110 82 110 68 118 Z" fill="url(#g-arm)" stroke="#0d081c" stroke-width="2.2"/>
+            <path d="M138 136 C160 126 178 106 186 84 C174 102 158 114 134 126 Z" fill="#e6dff7" stroke="#2c234d" stroke-width="1.6"/>
+            <path d="M78 46 C58 24 38 30 34 52 C48 48 56 54 66 64 Z" fill="url(#g-plume)" stroke="#38081c" stroke-width="1.8"/>
+            <path d="M56 84 C54 44 76 28 102 28 C128 28 148 46 146 86 C144 114 126 126 101 126 C76 126 58 112 56 84 Z" fill="url(#g-arm)" stroke="#6c5ea1" stroke-width="2"/>
+            <path d="M74 74 Q108 66 138 78 C138 98 124 110 106 110 C86 110 74 98 74 74 Z" fill="#090514"/>
+            <ellipse cx="94" cy="90" rx="8.5" ry="10" fill="#ffbe47"/><ellipse cx="122" cy="90" rx="8.5" ry="10" fill="#ffbe47"/>
+            <circle cx="91" cy="86" r="3" fill="#fff9d6"/><circle cx="119" cy="86" r="3" fill="#fff9d6"/>
+            <path d="M62 72 Q104 58 144 74" fill="none" stroke="url(#g-gold)" stroke-width="2.4" stroke-linecap="round"/>
+            ${isElite ? eliteCrown(14) : ''}
+          </svg>`;
+
+        case 'assassin':
+          return `<svg viewBox="0 0 200 205">
+            <ellipse cx="102" cy="188" rx="42" ry="8" fill="#04020a" opacity="0.62"/>
+            <path d="M66 154 C36 156 20 134 26 110 C30 98 44 96 42 108 C38 124 46 138 68 140" fill="none" stroke="#251945" stroke-width="10" stroke-linecap="round"/>
+            <path d="M84 114 C56 118 32 108 16 122 C32 134 54 134 80 128 Z" fill="url(#g-scarf)"/>
+            <path d="M74 116 C70 146 78 176 104 176 C128 176 136 146 130 116 Z" fill="url(#g-hood)" stroke="#4c3880" stroke-width="2"/>
+            <path d="M134 134 C156 128 174 116 182 98 C168 112 154 118 132 122 Z M126 146 C148 154 168 154 182 142 C164 146 148 144 128 136 Z" fill="#5ce1ff" stroke="#fff" stroke-width="1.2"/>
+            <path d="M68 50 C60 22 72 12 90 34 Z M120 34 C136 12 150 22 140 52 Z" fill="url(#g-hood)" stroke="#56408f" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M62 82 C60 44 82 28 106 30 C130 32 148 50 146 84 C144 110 126 122 104 122 C80 122 64 108 62 82 Z" fill="url(#g-hood)" stroke="#56408f" stroke-width="2"/>
+            <path d="M78 72 Q108 62 138 74 C138 98 124 112 106 112 C88 112 78 98 78 72 Z" fill="#090514"/>
+            <path d="M84 86 Q94 76 104 88 Q94 98 84 86 Z M114 88 Q124 76 134 86 Q124 98 114 88 Z" fill="#5ce1ff"/>
+            <ellipse cx="94" cy="87" rx="2.2" ry="6.8" fill="#080412"/><ellipse cx="124" cy="87" rx="2.2" ry="6.8" fill="#080412"/>
+            <path d="M74 114 Q106 128 136 114 Q138 126 106 134 Q72 128 74 114 Z" fill="url(#g-scarf)"/>
+            ${isElite ? eliteCrown(10) : ''}
+          </svg>`;
+
+        case 'beast':
+          return `<svg viewBox="0 0 215 210">
+            <ellipse cx="106" cy="190" rx="60" ry="12" fill="#04020a" opacity="0.68"/>
+            <path d="M46 134 C22 122 18 96 34 88 C44 98 44 112 58 122 Z" fill="url(#g-fur)" stroke="#5d4694" stroke-width="2"/>
+            <path d="M56 154 C52 174 56 188 74 188 C86 188 86 174 84 156 Z M126 156 C126 174 130 188 150 188 C162 188 160 172 154 156 Z" fill="#170f2b"/>
+            <path d="M48 118 C44 82 76 60 116 62 C156 64 176 92 172 132 C168 164 142 172 108 172 C72 172 50 154 48 118 Z" fill="url(#g-fur)" stroke="#5c4694" stroke-width="2.2"/>
+            <path d="M62 84 C52 96 58 110 72 114 C64 124 72 138 90 138 C98 148 116 150 128 138 C144 142 156 132 154 116 C166 112 168 96 156 84" fill="#2f2152" stroke="#6d56ab" stroke-width="1.8"/>
+            <path d="M88 64 C74 36 52 34 46 52 C56 46 66 52 74 72 Z M142 64 C162 36 186 38 188 58 C176 50 166 56 156 74 Z" fill="url(#g-horn)" stroke="#4f3e2b" stroke-width="1.8"/>
+            <ellipse cx="106" cy="96" rx="10.5" ry="11.5" fill="#ff3e6c"/><ellipse cx="142" cy="96" rx="10.5" ry="11.5" fill="#ff3e6c"/>
+            <circle cx="103" cy="91" r="3.8" fill="#fff"/><circle cx="139" cy="91" r="3.8" fill="#fff"/>
+            <path d="M108 116 Q124 126 142 116" fill="none" stroke="#110924" stroke-width="3" stroke-linecap="round"/>
+            <path d="M113 118 L117 128 L121 119 Z M130 119 L134 128 L138 118 Z" fill="#fff8e6"/>
+            ${isElite ? eliteCrown(16) : ''}
+          </svg>`;
+
+        case 'guard':
+          return `<svg viewBox="0 0 210 215">
+            <ellipse cx="104" cy="196" rx="52" ry="10" fill="#04020a" opacity="0.66"/>
+            <path d="M64 188 L88 22" stroke="#5e4b3c" stroke-width="4.5" stroke-linecap="round"/>
+            <path d="M88 22 C112 24 122 46 106 68 C102 52 96 42 84 40 Z" fill="#c7d5f0" stroke="#30284f" stroke-width="1.8"/>
+            <path d="M56 106 C52 146 64 180 102 180 C140 180 150 146 144 106 C130 92 70 92 56 106 Z" fill="url(#g-arm)" stroke="#7a6ea8" stroke-width="2.2"/>
+            <path d="M62 78 C62 40 82 26 104 26 C126 26 144 42 144 78 C144 102 126 112 104 112 C80 112 62 102 62 78 Z" fill="url(#g-arm)" stroke="#8b7ec2" stroke-width="2"/>
+            <path d="M78 72 Q108 66 138 74 Q136 92 108 94 Q80 92 78 72 Z" fill="#090514"/>
+            <circle cx="98" cy="82" r="6.5" fill="#ffde7a"/><circle cx="122" cy="82" r="6.5" fill="#ffde7a"/>
+            <path d="M114 96 C138 92 164 100 178 112 C180 144 166 176 142 190 C120 176 110 144 114 96 Z" fill="url(#g-hood)" stroke="url(#g-gold)" stroke-width="2.8"/>
+            <path d="M146 116 L158 138 L146 164 L134 138 Z" fill="none" stroke="#5ce1ff" stroke-width="2.4"/>
+            <circle cx="146" cy="138" r="4.5" fill="#5ce1ff"/>
+            ${isElite ? eliteCrown(12) : ''}
+          </svg>`;
+
+        case 'wraith':
+          return `<svg viewBox="0 0 200 215">
+            <path d="M74 60 C46 76 30 120 26 168 C48 158 58 176 78 164 C94 182 112 168 128 178 C144 158 152 130 146 92 C140 60 112 46 74 60 Z" fill="url(#g-ghost)" stroke="#e5ccff" stroke-width="1.6"/>
+            <path d="M68 110 C42 120 28 136 22 152 C42 146 58 144 76 130 Z M132 108 C156 116 172 132 180 146 C160 144 146 138 128 126 Z" fill="url(#g-ghost)"/>
+            <path d="M64 76 C64 42 84 28 106 28 C128 28 146 44 146 78 C146 106 128 118 106 118 C84 118 64 104 64 76 Z" fill="#f3e8ff" stroke="#b388ff" stroke-width="1.8"/>
+            <ellipse cx="92" cy="80" rx="8.5" ry="10.5" fill="#321166"/><ellipse cx="122" cy="80" rx="8.5" ry="10.5" fill="#321166"/>
+            <circle cx="90" cy="76" r="3.8" fill="#5ce1ff"/><circle cx="120" cy="76" r="3.8" fill="#5ce1ff"/>
+            <path d="M88 94 C85 100 86 105 89 105 C92 105 92 100 88 94 Z M126 94 C123 100 124 105 127 105 C130 105 130 100 126 94 Z" fill="#5ce1ff"/>
+            <ellipse cx="107" cy="96" rx="4.2" ry="5" fill="#461e80"/>
+            ${isElite ? eliteCrown(10) : ''}
+          </svg>`;
+
+        case 'warlock':
+          return `<svg viewBox="0 0 215 220">
+            <ellipse cx="96" cy="200" rx="48" ry="9" fill="#04020a" opacity="0.65"/>
+            <path d="M62 126 C52 154 44 182 40 198 C66 204 122 204 148 196 C142 174 134 148 126 126 Z" fill="url(#g-hat)" stroke="#5c3b99" stroke-width="2"/>
+            <path d="M64 96 C64 68 82 56 102 56 C122 56 138 70 138 98 C138 122 122 134 101 134 C80 134 64 120 64 96 Z" fill="url(#g-doll)" stroke="#5f4d78" stroke-width="1.8"/>
+            <path d="M90 118 Q102 124 114 118" fill="none" stroke="#361c54" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="88" cy="96" r="10" fill="#180a33" stroke="#c06cff" stroke-width="2"/><path d="M84 92 L92 100 M92 92 L84 100" stroke="#ffde7a" stroke-width="2.2" stroke-linecap="round"/>
+            <circle cx="116" cy="96" r="10" fill="#180a33" stroke="#c06cff" stroke-width="2"/><path d="M112 92 L120 100 M120 92 L112 100" stroke="#5ce1ff" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M26 76 C56 58 144 58 170 76 C146 88 52 88 26 76 Z" fill="url(#g-hat)" stroke="#7049b5" stroke-width="2"/>
+            <path d="M56 72 C64 38 82 14 108 10 C126 8 140 24 148 34 C132 28 122 36 124 52 L138 72 Z" fill="url(#g-hat)" stroke="#7049b5" stroke-width="2" stroke-linejoin="round"/>
+            <path d="M62 68 Q100 76 136 68" fill="none" stroke="#ff3e6c" stroke-width="4.5" stroke-linecap="round"/>
+            <g transform="translate(166,128) rotate(-10)">
+              <path d="M-16 -9 Q-7 -14 0 -9 Q7 -14 16 -9 L16 12 Q7 7 0 12 Q-7 7 -16 12 Z" fill="#fff3d1" stroke="#4f1e82" stroke-width="2.2"/>
+              <path d="M0 -9 V12" stroke="#4f1e82" stroke-width="1.8"/>
+            </g>
+            ${isElite ? eliteCrown(8) : ''}
+          </svg>`;
+
+        case 'boss_knight':
+          return `<svg viewBox="0 0 280 290">
+            <ellipse cx="136" cy="272" rx="80" ry="14" fill="#04020a" opacity="0.72"/>
+            <g class="spin-slow" transform="translate(132,92)">
+              <circle r="72" fill="none" stroke="#c06cff" stroke-width="2.4" stroke-dasharray="14 8" opacity="0.85"/>
+              <circle r="60" fill="none" stroke="#ffde7a" stroke-width="1.6" stroke-dasharray="6 12" opacity="0.78"/>
+            </g>
+            <path d="M96 128 C44 146 18 194 12 254 C48 242 74 260 112 248 C148 260 176 244 202 254 C194 202 182 152 162 128 Z" fill="url(#g-hat)" stroke="#7a4fd4" stroke-width="2.2"/>
+            <path d="M84 134 C78 178 88 228 134 228 C178 228 188 178 180 134 C160 120 104 120 84 134 Z" fill="url(#g-arm)" stroke="#9a7be0" stroke-width="2.4"/>
+            <path d="M134 150 L148 172 L134 196 L120 172 Z" fill="#ff3e6c" stroke="url(#g-gold)" stroke-width="2"/>
+            <g transform="translate(226,134) rotate(12)">
+              <path d="M0 -96 C14 -56 18 14 14 68 L0 84 L-14 68 C-18 14 -14 -56 0 -96 Z" fill="url(#g-bblade)" stroke="url(#g-gold)" stroke-width="2"/>
+              <path d="M-26 68 Q0 54 26 68 Q0 82 -26 68 Z" fill="url(#g-gold)"/>
+            </g>
+            <path d="M88 68 C52 38 30 58 38 92 C44 108 62 110 66 96 C54 96 52 78 66 72 Z M176 68 C212 38 234 58 226 92 C220 108 202 110 198 96 C210 96 212 78 198 72 Z" fill="#191030" stroke="#c06cff" stroke-width="2.2"/>
+            <path d="M78 92 C76 46 102 32 132 32 C164 32 188 48 186 94 C184 126 164 140 132 140 C102 140 80 126 78 92 Z" fill="url(#g-arm)" stroke="url(#g-gold)" stroke-width="2.4"/>
+            <path d="M94 84 Q134 74 172 86 C172 110 156 124 134 124 C112 124 94 110 94 84 Z" fill="#070312"/>
+            <path d="M104 98 Q116 86 128 100 Q116 110 104 98 Z M140 100 Q152 86 164 98 Q152 110 140 100 Z" fill="#c06cff"/>
+            <circle cx="116" cy="98" r="3.4" fill="#fff"/><circle cx="152" cy="98" r="3.4" fill="#fff"/>
+          </svg>`;
+
+        case 'boss_lich':
+          return `<svg viewBox="0 0 280 290">
+            <ellipse cx="140" cy="272" rx="70" ry="12" fill="#ff3e6c" opacity="0.22"/>
+            <g class="spin-slow" transform="translate(140,142)">
+              <g transform="translate(-92,-22)"><path d="M-7 -9 H7 L9 4 L0 14 L-9 4 Z" fill="#1b0d2e" stroke="#ffde7a" stroke-width="1.8"/><circle cy="2" r="5" fill="#5ce1ff"/></g>
+              <g transform="translate(92,-22)"><path d="M-7 -9 H7 L9 4 L0 14 L-9 4 Z" fill="#1b0d2e" stroke="#ffde7a" stroke-width="1.8"/><circle cy="2" r="5" fill="#ff3e6c"/></g>
+              <g transform="translate(0,-98)"><path d="M-7 -9 H7 L9 4 L0 14 L-9 4 Z" fill="#1b0d2e" stroke="#ffde7a" stroke-width="1.8"/><circle cy="2" r="5" fill="#ffde7a"/></g>
+            </g>
+            <path d="M84 128 C64 170 46 218 42 262 C72 242 96 266 126 246 C152 268 180 244 218 260 C214 212 198 166 184 128 Z" fill="url(#g-mantle)" stroke="#ff3e6c" stroke-width="2"/>
+            <path d="M112 146 Q140 158 168 146 M116 168 Q140 180 164 168" fill="none" stroke="url(#g-gold)" stroke-width="2.2" stroke-linecap="round"/>
+            <path d="M90 88 C88 52 110 38 140 38 C170 38 190 54 188 90 C186 118 166 134 140 134 C112 134 92 118 90 88 Z" fill="url(#g-bone)" stroke="#5c2f59" stroke-width="2"/>
+            <path d="M96 54 L88 22 L114 38 L140 10 L166 38 L192 22 L184 54 Z" fill="url(#g-gold)" stroke="#4f1728" stroke-width="2" stroke-linejoin="round"/>
+            <ellipse cx="120" cy="90" rx="12" ry="14" fill="#1a061c"/><ellipse cx="160" cy="90" rx="12" ry="14" fill="#1a061c"/>
+            <circle cx="120" cy="90" r="6" fill="#ff3e6c"/><circle cx="160" cy="90" r="6" fill="#ff3e6c"/>
+            <circle cx="117" cy="86" r="2.6" fill="#fff"/><circle cx="157" cy="86" r="2.6" fill="#fff"/>
+            <path d="M124 118 Q140 126 156 118" fill="none" stroke="#2b0c2e" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>`;
+
+        case 'boss_behemoth':
+          return `<svg viewBox="0 0 300 290">
+            <ellipse cx="150" cy="272" rx="96" ry="14" fill="#04020a" opacity="0.76"/>
+            <g class="spin-slow" transform="translate(150,138)">
+              <ellipse rx="122" ry="40" fill="none" stroke="#ffde7a" stroke-width="2.2" stroke-dasharray="16 10" opacity="0.82"/>
+              <circle cx="122" cy="0" r="5.5" fill="#ffde7a"/><circle cx="-122" cy="0" r="5.5" fill="#5ce1ff"/>
+            </g>
+            <g class="spin-rev" transform="translate(150,138) rotate(32)">
+              <ellipse rx="108" ry="36" fill="none" stroke="#ff3e6c" stroke-width="2" stroke-dasharray="10 12" opacity="0.78"/>
+            </g>
+            <path d="M52 162 C44 92 92 42 152 42 C214 42 256 94 248 168 C242 226 204 256 150 256 C96 256 58 224 52 162 Z" fill="url(#g-void)" stroke="#c06cff" stroke-width="2.8"/>
+            <path d="M54 118 C28 96 28 54 66 44 C78 68 82 88 76 114 Z M246 118 C272 96 272 54 234 44 C222 68 218 88 224 114 Z" fill="#241047" stroke="url(#g-gold)" stroke-width="2"/>
+            <path d="M90 182 L116 206 L150 194 L184 206 L210 182" fill="none" stroke="#ffde7a" stroke-width="1.6"/>
+            <circle cx="150" cy="148" r="36" fill="url(#g-core)"/><circle cx="150" cy="148" r="16" fill="#090314" stroke="#ffde7a" stroke-width="2.2"/>
+            <ellipse cx="114" cy="96" rx="11.5" ry="13.5" fill="#ff3e6c"/><ellipse cx="186" cy="96" rx="11.5" ry="13.5" fill="#ff3e6c"/>
+            <ellipse cx="150" cy="74" rx="10.5" ry="8.5" fill="#ffde7a"/>
+            <circle cx="112" cy="92" r="4" fill="#fff"/><circle cx="184" cy="92" r="4" fill="#fff"/>
+          </svg>`;
+
+        default: return enemyByType('soldier', isElite);
+      }
+    }
+
+    const RELIC_ICONS = {
+      vampiric: `<svg viewBox="0 0 48 48"><path d="M24 6 C32 16 38 22 38 30 A14 14 0 0 1 10 30 C10 22 16 16 24 6 Z" fill="#ff3e6c" stroke="#ffde7a" stroke-width="2"/></svg>`,
+      quicksilver: `<svg viewBox="0 0 48 48"><path d="M10 36 C16 22 26 12 40 8 C36 22 26 32 10 36 Z" fill="#5ce1ff" stroke="#fff" stroke-width="2"/></svg>`,
+      frostbite: `<svg viewBox="0 0 48 48"><path d="M24 6 V42 M6 24 H42 M11 11 L37 37 M37 11 L11 37" stroke="#5ce1ff" stroke-width="2.6" stroke-linecap="round"/><circle cx="24" cy="24" r="5" fill="#fff"/></svg>`,
+      avarice: `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="15" fill="#2a1647" stroke="#ffde7a" stroke-width="2.8"/><path d="M24 12 L29 24 L24 36 L19 24 Z" fill="#ffde7a"/></svg>`,
+      voidward: `<svg viewBox="0 0 48 48"><path d="M24 6 L40 12 V25 C40 34 32 41 24 44 C16 41 8 34 8 25 V12 Z" fill="#3a1c6e" stroke="#c06cff" stroke-width="2.4"/><circle cx="24" cy="24" r="5.5" fill="#58f59b"/></svg>`,
+      echo: `<svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="5.5" fill="#ffde7a"/><circle cx="24" cy="24" r="12" fill="none" stroke="#c06cff" stroke-width="2.4" stroke-dasharray="6 4"/><circle cx="24" cy="24" r="18" fill="none" stroke="#5ce1ff" stroke-width="1.8"/></svg>`,
+      executioner: `<svg viewBox="0 0 48 48"><path d="M12 10 L36 38 M36 10 L12 38" stroke="#ff3e6c" stroke-width="3.2" stroke-linecap="round"/><circle cx="24" cy="24" r="7.5" fill="#120724" stroke="#ffde7a" stroke-width="2.2"/></svg>`,
+      conduit: `<svg viewBox="0 0 48 48"><path d="M27 5 L12 25 H23 L19 43 L36 21 H25 Z" fill="#ffde7a" stroke="#fff" stroke-width="1.8" stroke-linejoin="round"/></svg>`
+    };
+
+    return { luminaFull, luminaPortrait, enemyByType, RELIC_ICONS };
+  })();
+
+  /* =========================================================================
+     MODULE 3: ENEMY ARCHETYPES, BOSSES & DARK RELICS
+     ========================================================================= */
+  const ENEMY_TYPES = {
+    soldier: { name: 'Shadow Squire', role: 'Soldier', hp: 46, speed: 52, dmg: 12, score: 140, xp: 24, kbRes: 0, pool: 'medium', gait: 'gait-march', size: [114, 120], step: 'clank', lore: 'A plump gothic mini-knight bound to the obsidian citadel.' },
+    assassin: { name: 'Moonlit Cat-Rogue', role: 'Assassin', hp: 30, speed: 84, dmg: 10, score: 150, xp: 22, kbRes: 0, pool: 'easy', gait: 'gait-bound', size: [110, 114], step: 'paw', lore: 'Leaps swiftly through moonlit fog with twin crescent daggers.' },
+    beast: { name: 'Abyssal Fluff-Beast', role: 'Beast', hp: 82, speed: 42, dmg: 17, score: 210, xp: 34, kbRes: 0.25, pool: 'medium', gait: 'gait-stomp', size: [134, 132], step: 'growl', lore: 'A hulking horned shadow-hound with plush fur and a heavy stomp.' },
+    guard: { name: 'Lantern Vanguard', role: 'Guard', hp: 96, speed: 38, dmg: 16, score: 240, xp: 38, kbRes: 0.72, pool: 'hard', gait: 'gait-march', size: [128, 132], step: 'heavy', lore: 'Armored cathedral sentinel whose runic shield resists knockback.' },
+    wraith: { name: 'Banshee Wisp', role: 'Wraith', hp: 54, speed: 58, dmg: 15, score: 220, xp: 35, kbRes: 0.15, pool: 'medium', gait: 'gait-float', size: [118, 128], step: 'wisp', special: 'phase', lore: 'A weeping spectral spirit that phases forward in ghostly surges.' },
+    warlock: { name: 'Cursed Doll-Warlock', role: 'Warlock', hp: 68, speed: 48, dmg: 19, score: 280, xp: 44, kbRes: 0.2, pool: 'hard', gait: 'gait-float', size: [124, 130], step: 'chime', special: 'channel', lore: 'A stitched porcelain arcanist that channels grimoires before surging.' },
+    boss_knight: { name: 'The Void Knight', role: 'Eclipse Sovereign · Boss', isBoss: true, hp: 340, speed: 34, dmg: 24, score: 1400, xp: 180, kbRes: 0.8, pool: 'boss', gait: 'gait-stomp', size: [204, 212], step: 'boss', lore: 'Sovereign of the shattered spire. Accelerates at 70% & 40% HP.' },
+    boss_lich: { name: 'The Crimson Lich', role: 'Queen of Lanterns · Boss', isBoss: true, hp: 420, speed: 38, dmg: 26, score: 1850, xp: 230, kbRes: 0.75, pool: 'boss', gait: 'gait-float', size: [208, 216], step: 'wisp', lore: 'Levitating skeletal-doll archmage ringed by glowing soul lanterns.' },
+    boss_behemoth: { name: 'Eclipse Behemoth', role: 'Star-Eater · Boss', isBoss: true, hp: 540, speed: 30, dmg: 30, score: 2400, xp: 300, kbRes: 0.92, pool: 'boss', gait: 'gait-stomp', size: [224, 220], step: 'boss', lore: 'Colossal celestial-gothic titan devouring starlight in eclipse.' }
+  };
+
+  const RELICS = [
+    { id: 'vampiric',    name: 'Vampiric Ink',       short: 'Vamp',  desc: 'Perfect Spells restore +6 HP per stack.' },
+    { id: 'quicksilver', name: 'Quicksilver Tongue', short: 'Quick', desc: '+20% base spell damage per stack.' },
+    { id: 'frostbite',   name: 'Frostbite Runes',    short: 'Frost', desc: 'Every spell chills targets by 35% for 2.5s (+1s/stack).' },
+    { id: 'avarice',     name: 'Avarice Sigil',      short: 'Gold',  desc: '+35% score gain from all sources per stack.' },
+    { id: 'voidward',    name: 'Void Ward',          short: 'Ward',  desc: '+20 Max HP (heals +20) & -12% incoming damage per stack.' },
+    { id: 'echo',        name: 'Arcane Echo',        short: 'Echo',  desc: 'Spells splash 35% damage (+20%/stack) to other active foes.' },
+    { id: 'executioner', name: "Executioner's Seal", short: 'Exec',  desc: 'Execute non-boss foes below 20% HP (+7%/stack).' },
+    { id: 'conduit',     name: 'Soul Conduit',       short: 'Soul',  desc: '+40% faster Overdrive charge per stack.' }
+  ];
+
+  /* =========================================================================
+     MODULE 4: LIGHTWEIGHT PROCEDURAL WEB AUDIO ENGINE
+     (Strict lazy init, clean suspend/resume, rate-limited oscillator bursts)
+     ========================================================================= */
+  const AUDIO = (() => {
+    let ctx = null, master, musicG, sfxG, ambG, hbG;
+    let droneF, droneOsc1, droneOsc2, strF, strG, strOsc1, strOsc2, noiseBuf = null;
+    let hbTimer = 0, whisperTimer = 3, lastKeyMs = 0, lastStepMs = 0;
+
+    const settings = {
+      musicVol: 0.55, sfxVol: 0.75, ambientVol: 0.55, heartbeatVol: 0.60,
+      dynamicHorror: true, cameraShake: true, reducedFx: false
+    };
+
+    function loadSettings() {
+      try {
+        const raw = localStorage.getItem(CONFIG.SET_KEY);
+        if (raw) Object.assign(settings, JSON.parse(raw));
+      } catch (_) {}
+      document.body.classList.toggle('reduced-fx', !!settings.reducedFx);
+      return settings;
+    }
+
+    function saveSettings() {
+      try { localStorage.setItem(CONFIG.SET_KEY, JSON.stringify(settings)); } catch (_) {}
+      document.body.classList.toggle('reduced-fx', !!settings.reducedFx);
+      applyVolumes();
+    }
+
+    function applyVolumes() {
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      musicG.gain.setTargetAtTime(settings.musicVol * 0.4, now, 0.08);
+      sfxG.gain.setTargetAtTime(settings.sfxVol * 0.78, now, 0.05);
+      ambG.gain.setTargetAtTime(settings.dynamicHorror ? settings.ambientVol * 0.46 : 0, now, 0.1);
+      hbG.gain.setTargetAtTime(settings.dynamicHorror ? settings.heartbeatVol * 0.82 : 0, now, 0.08);
+    }
+
+    function init() {
+      if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return; }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      ctx = new AC();
+      master = ctx.createGain(); master.gain.value = 0.88; master.connect(ctx.destination);
+      musicG = ctx.createGain(); sfxG = ctx.createGain(); ambG = ctx.createGain(); hbG = ctx.createGain();
+      musicG.connect(master); sfxG.connect(master); ambG.connect(master); hbG.connect(master);
+
+      // Compact 1s pink-ish noise buffer
+      const sr = ctx.sampleRate;
+      noiseBuf = ctx.createBuffer(1, sr, sr);
+      const d = noiseBuf.getChannelData(0);
+      let b0 = 0, b1 = 0;
+      for (let i = 0; i < sr; i++) {
+        const w = Math.random() * 2 - 1;
+        b0 = 0.99 * b0 + w * 0.12; b1 = 0.92 * b1 + w * 0.25;
+        d[i] = (b0 + b1 + w * 0.2) * 0.18;
+      }
+
+      droneF = ctx.createBiquadFilter(); droneF.type = 'lowpass'; droneF.frequency.value = 135;
+      const dg = ctx.createGain(); dg.gain.value = 0.36;
+      droneOsc1 = ctx.createOscillator(); droneOsc2 = ctx.createOscillator();
+      droneOsc1.type = 'sawtooth'; droneOsc2.type = 'triangle';
+      droneOsc1.frequency.value = 46.25; droneOsc2.frequency.value = 46.65;
+      droneOsc1.connect(droneF); droneOsc2.connect(droneF); droneF.connect(dg); dg.connect(musicG);
+      droneOsc1.start(); droneOsc2.start();
+
+      strF = ctx.createBiquadFilter(); strF.type = 'bandpass'; strF.frequency.value = 520; strF.Q.value = 1.6;
+      strG = ctx.createGain(); strG.gain.value = 0.001;
+      strOsc1 = ctx.createOscillator(); strOsc2 = ctx.createOscillator();
+      strOsc1.type = 'sawtooth'; strOsc2.type = 'sawtooth';
+      strOsc1.frequency.value = 277.18; strOsc2.frequency.value = 293.66;
+      strOsc1.connect(strF); strOsc2.connect(strF); strF.connect(strG); strG.connect(ambG);
+      strOsc1.start(); strOsc2.start();
+
+      applyVolumes();
+    }
+
+    function suspend() { if (ctx && ctx.state === 'running') ctx.suspend().catch(() => {}); }
+    function resume() { if (ctx && ctx.state === 'suspended') ctx.resume().catch(() => {}); }
+
+    function updateContinuous(dt, tension, isLowHp, isBoss) {
+      if (!ctx || ctx.state !== 'running') return;
+      const now = ctx.currentTime;
+      const t = Math.max(0, Math.min(1, tension));
+      droneF.frequency.setTargetAtTime(isBoss ? 155 + t * 260 : 105 + t * 185, now, 0.16);
+      droneOsc1.frequency.setTargetAtTime(isBoss ? 41.2 : 46.25, now, 0.35);
+      droneOsc2.frequency.setTargetAtTime(isBoss ? 41.7 : 46.65, now, 0.35);
+
+      if (!settings.dynamicHorror) { strG.gain.setTargetAtTime(0.0005, now, 0.2); return; }
+
+      strG.gain.setTargetAtTime(Math.max(0.001, t * 0.2 + (isBoss ? 0.05 : 0)), now, 0.2);
+      strF.frequency.setTargetAtTime(420 + t * 900, now, 0.2);
+
+      whisperTimer -= dt;
+      if (whisperTimer <= 0) {
+        whisperTimer = (4.8 - t * 2.4) + Math.random() * 2;
+        if (t > 0.24 || isBoss) playWhisper(t);
+      }
+      const hbDrive = isLowHp ? Math.max(t, 0.74) : t;
+      if (hbDrive > 0.25) {
+        hbTimer -= dt;
+        if (hbTimer <= 0) { playHeartbeat(hbDrive); hbTimer = Math.max(0.38, 1.15 - hbDrive * 0.7); }
+      }
+    }
+
+    function playWhisper(t) {
+      if (!ctx || !noiseBuf) return;
+      const now = ctx.currentTime, src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 5.5;
+      bp.frequency.setValueAtTime(1050 + Math.random() * 750, now);
+      bp.frequency.exponentialRampToValueAtTime(520, now + 0.95);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.16 * (0.4 + t * 0.6), now + 0.25);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.98);
+      src.connect(bp); bp.connect(g);
+      if (ctx.createStereoPanner) {
+        const pan = ctx.createStereoPanner();
+        const s = Math.random() < 0.5 ? -0.8 : 0.8;
+        pan.pan.setValueAtTime(s, now); pan.pan.linearRampToValueAtTime(-s * 0.6, now + 0.95);
+        g.connect(pan); pan.connect(ambG);
+      } else g.connect(ambG);
+      src.start(now); src.stop(now + 1.0);
+    }
+
+    function playHeartbeat(intensity) {
+      if (!ctx) return;
+      const now = ctx.currentTime, v = 0.2 + intensity * 0.42;
+      [0, 0.16].forEach((off, i) => {
+        const o = ctx.createOscillator(), g = ctx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(i ? 58 : 74, now + off);
+        o.frequency.exponentialRampToValueAtTime(28, now + off + 0.13);
+        g.gain.setValueAtTime(0.001, now + off);
+        g.gain.linearRampToValueAtTime(i ? v * 0.7 : v, now + off + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.001, now + off + 0.15);
+        o.connect(g); g.connect(hbG); o.start(now + off); o.stop(now + off + 0.17);
+      });
+    }
+
+    function playFootstep(kind, prox) {
+      if (!ctx || !settings.dynamicHorror || ctx.state !== 'running') return;
+      const ms = performance.now();
+      if (ms - lastStepMs < 140) return;
+      lastStepMs = ms;
+      const now = ctx.currentTime, v = Math.max(0.03, Math.min(0.24, prox * 0.22));
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = kind === 'boss' || kind === 'growl' ? 'sawtooth' : (kind === 'wisp' || kind === 'chime' ? 'sine' : 'triangle');
+      const f = kind === 'boss' ? 54 : kind === 'growl' ? 84 : kind === 'heavy' ? 105 : kind === 'wisp' ? 620 : kind === 'chime' ? 820 : 185;
+      o.frequency.setValueAtTime(f, now);
+      o.frequency.exponentialRampToValueAtTime(f * 0.55, now + 0.12);
+      g.gain.setValueAtTime(kind === 'wisp' ? v * 0.45 : v, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+      o.connect(g); g.connect(ambG); o.start(now); o.stop(now + 0.15);
+    }
+
+    function tone(type, f1, f2, dur, vol, delay = 0) {
+      if (!ctx || ctx.state !== 'running') return;
+      const t0 = ctx.currentTime + delay;
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = type; o.frequency.setValueAtTime(f1, t0);
+      if (f2 !== f1) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t0 + dur);
+      g.gain.setValueAtTime(0.001, t0);
+      g.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      o.connect(g); g.connect(sfxG); o.start(t0); o.stop(t0 + dur + 0.02);
+    }
+
+    function noiseBurst(filterType, fStart, fEnd, dur, vol) {
+      if (!ctx || !noiseBuf || ctx.state !== 'running') return;
+      const now = ctx.currentTime, src = ctx.createBufferSource();
+      src.buffer = noiseBuf;
+      const flt = ctx.createBiquadFilter(); flt.type = filterType;
+      flt.frequency.setValueAtTime(fStart, now);
+      if (fEnd !== fStart) flt.frequency.exponentialRampToValueAtTime(Math.max(40, fEnd), now + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      src.connect(flt); flt.connect(g); g.connect(sfxG);
+      src.start(now); src.stop(now + dur + 0.02);
+    }
+
+    function playKeyHit(combo) {
+      const ms = performance.now();
+      if (ms - lastKeyMs < 35) return;
+      lastKeyMs = ms;
+      const f = 523.25 * Math.pow(2, Math.min(16, (combo * 0.6) | 0) / 12);
+      tone('triangle', f, f, 0.12, 0.18);
+    }
+    function playTypo() { tone('sawtooth', 155, 110, 0.14, 0.22); }
+    function playSlash(isPerfect) {
+      noiseBurst('bandpass', isPerfect ? 2400 : 1700, 380, 0.22, isPerfect ? 0.48 : 0.32);
+      const notes = isPerfect ? [523.25, 659.25, 783.99, 1046.5] : [440, 659.25];
+      notes.forEach((f, i) => tone(isPerfect ? 'triangle' : 'sine', f, f, 0.34, isPerfect ? 0.16 : 0.11, i * 0.025));
+    }
+    function playHeal() { [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone('sine', f, f, 0.38, 0.15, i * 0.055)); }
+    function playFrost() {
+      noiseBurst('highpass', 2400, 1800, 0.45, 0.4);
+      [1760, 2093, 2637].forEach((f, i) => tone('sine', f, f * 0.88, 0.42, 0.13, i * 0.03));
+    }
+    function playThunder() { noiseBurst('lowpass', 3200, 150, 0.65, 0.68); tone('sawtooth', 180, 38, 0.4, 0.28); }
+    function playOverdrive() { [110, 220, 330, 440].forEach((f, i) => tone(i < 2 ? 'sawtooth' : 'triangle', f * 0.75, f * 1.45, 0.68, 0.14)); }
+    function playLevelUp() { [440, 554.37, 659.25, 880, 1108.73].forEach((f, i) => tone('triangle', f, f, 0.42, 0.18, i * 0.065)); }
+    function playWaveHorn(isBoss) { (isBoss ? [73.4, 110, 146.8] : [130.8, 196, 261.6]).forEach(f => tone('sawtooth', f, f * (isBoss ? 0.94 : 1.01), 0.95, 0.11)); }
+    function playBossRoar() { tone('sawtooth', 110, 34, 0.8, 0.26); tone('square', 103, 30, 0.8, 0.18); }
+    function playHurt() { tone('sawtooth', 170, 52, 0.26, 0.3); }
+    function playEnemyDeath(isBoss) { if (isBoss) { playBossRoar(); playThunder(); } else tone('triangle', 310, 68, 0.22, 0.22); }
+
+    return {
+      settings, loadSettings, saveSettings, init, suspend, resume, updateContinuous,
+      playFootstep, playKeyHit, playTypo, playSlash, playHeal, playFrost,
+      playThunder, playOverdrive, playLevelUp, playWaveHorn, playBossRoar, playHurt, playEnemyDeath
+    };
+  })();
+
+  /* =========================================================================
+     MODULE 5: HIGH-CONTRAST POOLED CANVAS 2D VFX (Zero shadowBlur, DPR <= 1.5)
+     ========================================================================= */
+  const VFX = (() => {
+    const canvas = document.getElementById('vfx-canvas');
+    const ctx = canvas.getContext('2d', { alpha: true });
+    const cameraRig = document.getElementById('camera-rig');
+    const skyFlash = document.getElementById('sky-flash');
+    let W = window.innerWidth, H = window.innerHeight, DPR = 1;
+
+    // Damped-spring camera shake
+    const cam = { x: 0, y: 0, rot: 0, vx: 0, vy: 0, vrot: 0, k: 320, c: 18 };
+
+    // Hard-capped pre-allocated particle pool (zero GC churn)
+    const MAX_PARTICLES = 110;
+    const pPool = Array.from({ length: MAX_PARTICLES }, () => ({
+      x: 0, y: 0, vx: 0, vy: 0, r: 2, color: '#fff', t: 0, dur: 0.4, g: 0
+    }));
+    let pCount = 0;
+
+    const sparks = [], slashes = [], rings = [], lightnings = [], frostNovas = [], helices = [];
+    const ambient = [];
+    let skyTimer = 9, chromaFlash = 0;
+
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = (W * DPR) | 0;
+      canvas.height = (H * DPR) | 0;
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    }
+
+    function initAmbient() {
+      ambient.length = 0;
+      for (let i = 0; i < 24; i++) {
+        ambient.push({
+          x: Math.random() * W, y: Math.random() * H,
+          vx: (Math.random() - 0.5) * 12, vy: -9 - Math.random() * 18,
+          r: 1.2 + Math.random() * 1.8, ph: Math.random() * 6.28, dust: (i % 3 === 0)
+        });
+      }
+    }
+
+    function clear() {
+      pCount = 0;
+      sparks.length = slashes.length = rings.length = lightnings.length = frostNovas.length = helices.length = 0;
+      chromaFlash = 0;
+      cam.x = cam.y = cam.rot = cam.vx = cam.vy = cam.vrot = 0;
+      cameraRig.style.transform = 'translate3d(0,0,0)';
+      ctx.clearRect(0, 0, W, H);
+    }
+
+    function shake(imp, rotImp = 0) {
+      if (!AUDIO.settings.cameraShake || AUDIO.settings.reducedFx) return;
+      const a = Math.random() * 6.283;
+      cam.vx += Math.cos(a) * imp * 16;
+      cam.vy += Math.sin(a) * imp * 14;
+      cam.vrot += (Math.random() < 0.5 ? -1 : 1) * (rotImp || imp * 0.07) * 12;
+    }
+
+    function addParticle(x, y, vx, vy, r, color, dur, g) {
+      if (pCount >= MAX_PARTICLES) return;
+      const p = pPool[pCount++];
+      p.x = x; p.y = y; p.vx = vx; p.vy = vy; p.r = r; p.color = color; p.t = 0; p.dur = dur; p.g = g;
+    }
+
+    function spawnBurst(x, y, count, colors, speed = 250, size = 3.8, gravity = 110) {
+      const n = Math.max(3, (count * (AUDIO.settings.reducedFx ? 0.45 : 1)) | 0);
+      for (let i = 0; i < n; i++) {
+        const a = Math.random() * 6.283;
+        const sp = speed * (0.28 + Math.random() * 0.8);
+        addParticle(
+          x, y, Math.cos(a) * sp, Math.sin(a) * sp - (gravity > 0 ? 40 : 0),
+          size * (0.55 + Math.random() * 0.8), colors[i % colors.length],
+          0.35 + Math.random() * 0.38, gravity
+        );
+      }
+    }
+
+    function spawnKeystrokeSpark(sx, sy, tx, ty, isGold) {
+      if (sparks.length > 16) sparks.shift();
+      sparks.push({
+        sx, sy, tx, ty,
+        cx: (sx + tx) * 0.5 + (Math.random() - 0.5) * 130,
+        cy: Math.min(sy, ty) - 60 - Math.random() * 90,
+        t: 0, dur: 0.25, color: isGold ? '#ffde7a' : '#5ce1ff', px: sx, py: sy
+      });
+    }
+
+    function spawnSlashWave(sx, sy, tx, ty, isPerfect, isOverdrive) {
+      const cnt = (isPerfect || isOverdrive) ? 2 : 1;
+      for (let i = 0; i < cnt; i++) {
+        slashes.push({
+          sx, sy, tx, ty, t: -i * 0.14, dur: 0.24,
+          gold: isPerfect || isOverdrive, sz: (isPerfect || isOverdrive) ? 54 + i * 14 : 44, done: false
+        });
+      }
+    }
+
+    function spawnRing(x, y, maxR, color, lw = 4, dur = 0.4) {
+      if (rings.length > 18) rings.shift();
+      rings.push({ x, y, r: 8, maxR, color, lw, t: 0, dur });
+    }
+
+    function spawnHealVFX(hx, hy) {
+      spawnRing(hx, hy + 40, 105, '#58f59b', 4, 0.6);
+      spawnRing(hx, hy + 40, 72, '#ffde7a', 3, 0.5);
+      for (let i = 0; i < (AUDIO.settings.reducedFx ? 2 : 3); i++) {
+        helices.push({ cx: hx, y0: hy + 64, y1: hy - 86, ph: i * 2.1, col: i % 2 ? '#ffde7a' : '#58f59b', t: 0, dur: 0.9, pts: [] });
+      }
+      spawnBurst(hx, hy, 18, ['#58f59b', '#ffde7a', '#ffffff'], 150, 3.8, -80);
+    }
+
+    function spawnFrostNova(cx, cy) {
+      frostNovas.push({ x: cx, y: cy, t: 0, dur: 0.95, maxR: Math.max(W, H) * 0.58 });
+      spawnRing(cx, cy, Math.max(W, H) * 0.55, '#5ce1ff', 5.5, 0.65);
+      spawnBurst(cx, cy, 32, ['#5ce1ff', '#ccf6ff', '#ffffff'], 390, 4.4, 20);
+      shake(9, 0.45);
+    }
+
+    function buildBolt(x1, y1, x2, y2, steps, jit) {
+      const pts = [{ x: x1, y: y1 }];
+      for (let i = 1; i < steps; i++) {
+        const u = i / steps;
+        pts.push({ x: x1 + (x2 - x1) * u + (Math.random() - 0.5) * jit, y: y1 + (y2 - y1) * u + (Math.random() - 0.5) * jit });
+      }
+      pts.push({ x: x2, y: y2 });
+      return pts;
+    }
+
+    function spawnChainSmite(points) {
+      for (let i = 0; i < points.length - 1; i++) {
+        const a = points[i], b = points[i + 1];
+        const segs = buildBolt(a.x, a.y, b.x, b.y, 9, 30);
+        const br = [];
+        for (let k = 2; k < segs.length - 2; k += 3) {
+          const p = segs[k];
+          br.push(buildBolt(p.x, p.y, p.x + (Math.random() - 0.5) * 80, p.y + (Math.random() - 0.5) * 80, 4, 14));
+        }
+        lightnings.push({ segs, br, t: 0, dur: 0.4, delay: i * 0.045 });
+        spawnRing(b.x, b.y, 82, '#c06cff', 4.5, 0.42);
+        spawnBurst(b.x, b.y, 18, ['#ffffff', '#c06cff', '#5ce1ff'], 290, 3.8, 50);
+      }
+      shake(14, 0.8);
+    }
+
+    function triggerOverdriveBurst(hx, hy) {
+      chromaFlash = 1;
+      spawnRing(hx, hy, Math.max(W, H) * 0.72, '#ffde7a', 7, 0.6);
+      spawnRing(hx, hy, Math.max(W, H) * 0.5, '#5ce1ff', 4.5, 0.48);
+      spawnBurst(hx, hy, 38, ['#ffde7a', '#ffffff', '#5ce1ff', '#c06cff'], 440, 4.6, 0);
+      shake(15, 0.9);
+    }
+
+    function triggerSkyLightning() {
+      if (AUDIO.settings.reducedFx) return;
+      skyFlash.style.opacity = '0.82';
+      setTimeout(() => { skyFlash.style.opacity = '0.15'; }, 70);
+      setTimeout(() => { skyFlash.style.opacity = '0.62'; }, 130);
+      setTimeout(() => { skyFlash.style.opacity = '0'; }, 220);
+    }
+
+    /* Layered 2-pass glow polyline (ZERO shadowBlur!) */
+    function strokeGlowPath(pts, outerColor, outerW, coreW, alpha) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
+      ctx.globalAlpha = alpha * 0.42;
+      ctx.strokeStyle = outerColor;
+      ctx.lineWidth = outerW;
+      ctx.stroke();
+      ctx.globalAlpha = alpha;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = coreW;
+      ctx.stroke();
+    }
+
+    function updateAndDraw(dt, info) {
+      // Damped-spring camera shake
+      const ax = -cam.k * cam.x - cam.c * cam.vx;
+      const ay = -cam.k * cam.y - cam.c * cam.vy;
+      const ar = -cam.k * cam.rot - cam.c * cam.vrot;
+      cam.vx += ax * dt; cam.vy += ay * dt; cam.vrot += ar * dt;
+      cam.x += cam.vx * dt; cam.y += cam.vy * dt; cam.rot += cam.vrot * dt;
+      if (Math.abs(cam.x) > 0.05 || Math.abs(cam.y) > 0.05 || Math.abs(cam.rot) > 0.006) {
+        cameraRig.style.transform = `translate3d(${cam.x.toFixed(1)}px,${cam.y.toFixed(1)}px,0) rotate(${cam.rot.toFixed(2)}deg)`;
+      } else if (cam.x !== 0 || cam.y !== 0) {
+        cam.x = cam.y = cam.rot = 0;
+        cameraRig.style.transform = 'translate3d(0,0,0)';
+      }
+
+      const lowFx = AUDIO.settings.reducedFx;
+      if (!lowFx) {
+        skyTimer -= dt;
+        if (skyTimer <= 0) { skyTimer = (info.isBoss ? 5.5 : 12) + Math.random() * 10; triggerSkyLightning(); }
+      }
+
+      ctx.clearRect(0, 0, W, H);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+
+      // 1. Ambient Embers (skipped in Low-FX)
+      if (!lowFx) {
+        for (let i = 0; i < ambient.length; i++) {
+          const a = ambient[i];
+          a.ph += dt * 1.7;
+          a.x += (a.vx + Math.sin(a.ph) * 12) * dt;
+          a.y += a.vy * dt;
+          if (a.y < -10) { a.y = H + 8; a.x = Math.random() * W; }
+          if (a.x < -10) a.x = W + 8; else if (a.x > W + 10) a.x = -8;
+          ctx.globalAlpha = 0.28 + 0.26 * Math.sin(a.ph * 1.3);
+          ctx.fillStyle = a.dust ? '#a8d8ff' : (info.isBoss ? '#ff4d79' : '#ffd878');
+          ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 6.283); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      // 2. Overdrive Radial Speed Lines (skipped in Low-FX)
+      if (info.overdrive && !lowFx) {
+        const cx = W * 0.5, cy = H * 0.5, outR = Math.hypot(cx, cy), inR = Math.min(W, H) * 0.44;
+        const t = performance.now() * 0.008;
+        for (let i = 0; i < 24; i++) {
+          const ang = (i / 24) * 6.283;
+          const p = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.9);
+          const r1 = inR + p * 110;
+          ctx.globalAlpha = 0.22 + p * 0.28;
+          ctx.strokeStyle = i % 3 === 0 ? '#5ce1ff' : '#ffde7a';
+          ctx.lineWidth = 1.6 + p * 2.2;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+          ctx.lineTo(cx + Math.cos(ang) * outR, cy + Math.sin(ang) * outR);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      if (chromaFlash > 0) {
+        chromaFlash = Math.max(0, chromaFlash - dt * 2.5);
+        ctx.globalAlpha = chromaFlash * 0.22;
+        ctx.fillStyle = '#ffde7a';
+        ctx.fillRect(0, 0, W, H);
+        ctx.globalAlpha = 1;
+      }
+
+      // 3. Orbiting Ice Crystals on Slowed Enemies
+      if (info.chilled && info.chilled.length) {
+        const now = performance.now() * 0.003;
+        for (let c = 0; c < info.chilled.length; c++) {
+          const ch = info.chilled[c];
+          for (let k = 0; k < 3; k++) {
+            const ang = now + k * 2.094;
+            const ox = ch.x + Math.cos(ang) * ch.rx, oy = ch.y + Math.sin(ang) * (ch.rx * 0.34);
+            ctx.fillStyle = '#5ce1ff';
+            ctx.beginPath();
+            ctx.moveTo(ox, oy - 7); ctx.lineTo(ox + 4.5, oy); ctx.lineTo(ox, oy + 7); ctx.lineTo(ox - 4.5, oy); ctx.closePath();
+            ctx.fill();
+          }
+        }
+      }
+
+      // 4. Keystroke-to-Blade Bezier Energy Sparks (2-pass glow)
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const s = sparks[i];
+        s.t += dt / s.dur;
+        if (s.t >= 1) {
+          spawnBurst(s.tx, s.ty, 4, [s.color, '#ffffff'], 85, 2.4, 0);
+          sparks.splice(i, 1); continue;
+        }
+        const u = s.t, inv = 1 - u;
+        const x = inv * inv * s.sx + 2 * inv * u * s.cx + u * u * s.tx;
+        const y = inv * inv * s.sy + 2 * inv * u * s.cy + u * u * s.ty;
+        ctx.globalAlpha = 0.45; ctx.strokeStyle = s.color; ctx.lineWidth = 8;
+        ctx.beginPath(); ctx.moveTo(s.px, s.py); ctx.lineTo(x, y); ctx.stroke();
+        ctx.globalAlpha = 1; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(s.px, s.py); ctx.lineTo(x, y); ctx.stroke();
+        ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, 3.8, 0, 6.283); ctx.fill();
+        s.px = x; s.py = y;
+      }
+
+      // 5. Arcane Slash Waves (2-pass additive glow, zero shadowBlur)
+      for (let i = slashes.length - 1; i >= 0; i--) {
+        const sl = slashes[i];
+        sl.t += dt / sl.dur;
+        if (sl.t < 0) continue;
+        if (sl.t >= 1) {
+          if (!sl.done) {
+            sl.done = true;
+            const col = sl.gold ? '#ffde7a' : '#5ce1ff';
+            spawnRing(sl.tx, sl.ty, sl.gold ? 96 : 66, col, sl.gold ? 5 : 3.5, 0.34);
+            spawnBurst(sl.tx, sl.ty, sl.gold ? 20 : 12, [col, '#ffffff', sl.gold ? '#ff3e6c' : '#c06cff'], sl.gold ? 310 : 210, 3.8, 55);
+          }
+          slashes.splice(i, 1); continue;
+        }
+        const u = 1 - (1 - sl.t) * (1 - sl.t);
+        const x = sl.sx + (sl.tx - sl.sx) * u, y = sl.sy + (sl.ty - sl.sy) * u;
+        const ang = Math.atan2(sl.ty - sl.sy, sl.tx - sl.sx);
+        const sz = sl.sz * (0.85 + u * 0.32);
+
+        if (sl.gold && !lowFx && Math.random() < 0.55) {
+          addParticle(x + (Math.random() - 0.5) * 26, y + (Math.random() - 0.5) * 34, (Math.random() - 0.5) * 50, (Math.random() - 0.5) * 50, 2.4, '#ffde7a', 0.3, 0);
+        }
+
+        ctx.save();
+        ctx.translate(x, y); ctx.rotate(ang);
+        // Outer soft colored bloom crescent
+        ctx.globalAlpha = 0.38;
+        ctx.fillStyle = sl.gold ? '#ffde7a' : '#5ce1ff';
+        ctx.beginPath();
+        ctx.moveTo(sz * 0.72, 0);
+        ctx.quadraticCurveTo(sz * 0.14, -sz * 1.15, -sz * 0.68, -sz * 1.0);
+        ctx.quadraticCurveTo(sz * 0.12, 0, -sz * 0.68, sz * 1.0);
+        ctx.quadraticCurveTo(sz * 0.14, sz * 1.15, sz * 0.72, 0);
+        ctx.fill();
+        // Mid vibrant crescent
+        ctx.globalAlpha = 0.88;
+        ctx.beginPath();
+        ctx.moveTo(sz * 0.54, 0);
+        ctx.quadraticCurveTo(sz * 0.1, -sz * 0.9, -sz * 0.52, -sz * 0.8);
+        ctx.quadraticCurveTo(sz * 0.12, 0, -sz * 0.52, sz * 0.8);
+        ctx.quadraticCurveTo(sz * 0.1, sz * 0.9, sz * 0.54, 0);
+        ctx.fill();
+        // Pure white razor core
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(sz * 0.4, 0);
+        ctx.quadraticCurveTo(sz * 0.08, -sz * 0.62, -sz * 0.32, -sz * 0.56);
+        ctx.quadraticCurveTo(sz * 0.14, 0, -sz * 0.32, sz * 0.56);
+        ctx.quadraticCurveTo(sz * 0.08, sz * 0.62, sz * 0.4, 0);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 6. Frost Nova Crystalline Ice Mandala
+      for (let i = frostNovas.length - 1; i >= 0; i--) {
+        const fn = frostNovas[i];
+        fn.t += dt / fn.dur;
+        if (fn.t >= 1) { frostNovas.splice(i, 1); continue; }
+        const R = fn.maxR * (1 - Math.pow(1 - fn.t, 3)), al = 1 - fn.t;
+        ctx.save(); ctx.translate(fn.x, fn.y); ctx.rotate(fn.t * 1.3);
+        ctx.globalAlpha = al * 0.45; ctx.strokeStyle = '#5ce1ff'; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283); ctx.stroke();
+        ctx.globalAlpha = al * 0.9; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, 0, R, 0, 6.283);
+        for (let k = 0; k < 6; k++) {
+          const a1 = k * 1.0472, a2 = (k + 2) * 1.0472;
+          ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a1) * R, Math.sin(a1) * R);
+          ctx.moveTo(Math.cos(a1) * R, Math.sin(a1) * R); ctx.lineTo(Math.cos(a2) * R, Math.sin(a2) * R);
+        }
+        ctx.stroke(); ctx.restore();
+      }
+
+      // 7. Blood Mend Helical Ribbons
+      for (let i = helices.length - 1; i >= 0; i--) {
+        const h = helices[i];
+        h.t += dt / h.dur;
+        if (h.t >= 1) { helices.splice(i, 1); continue; }
+        const y = h.y0 + (h.y1 - h.y0) * h.t, rad = 48 * (1 - h.t * 0.45);
+        h.pts.push({ x: h.cx + Math.cos(h.ph + h.t * 15) * rad, y });
+        if (h.pts.length > 14) h.pts.shift();
+        if (h.pts.length > 1) strokeGlowPath(h.pts, h.col, 8, 2.2, 1 - h.t);
+      }
+
+      // 8. Chain Smite Branching Lightning (2-pass glow, zero shadowBlur)
+      for (let i = lightnings.length - 1; i >= 0; i--) {
+        const lt = lightnings[i];
+        if (lt.delay > 0) { lt.delay -= dt; continue; }
+        lt.t += dt / lt.dur;
+        if (lt.t >= 1) { lightnings.splice(i, 1); continue; }
+        const al = 1 - lt.t;
+        strokeGlowPath(lt.segs, '#c06cff', 14, 3, al);
+        for (let b = 0; b < lt.br.length; b++) strokeGlowPath(lt.br[b], '#c06cff', 7, 1.5, al * 0.85);
+      }
+
+      // 9. Expanding Shockwave Rings (2-pass glow)
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const rg = rings[i];
+        rg.t += dt / rg.dur;
+        if (rg.t >= 1) { rings.splice(i, 1); continue; }
+        const r = rg.r + (rg.maxR - rg.r) * (1 - Math.pow(1 - rg.t, 2.5));
+        const al = 1 - rg.t;
+        ctx.globalAlpha = al * 0.35; ctx.strokeStyle = rg.color; ctx.lineWidth = rg.lw * 2.4;
+        ctx.beginPath(); ctx.arc(rg.x, rg.y, r, 0, 6.283); ctx.stroke();
+        ctx.globalAlpha = al * 0.92; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = rg.lw * 0.65;
+        ctx.beginPath(); ctx.arc(rg.x, rg.y, r, 0, 6.283); ctx.stroke();
+      }
+
+      // 10. Pooled Particles (swap-remove, zero reallocations)
+      for (let i = pCount - 1; i >= 0; i--) {
+        const p = pPool[i];
+        p.t += dt / p.dur;
+        if (p.t >= 1) {
+          const last = pPool[--pCount];
+          pPool[pCount] = p;
+          pPool[i] = last;
+          continue;
+        }
+        p.vy += p.g * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        ctx.globalAlpha = 1 - p.t;
+        ctx.fillStyle = p.color;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (1 - p.t * 0.45), 0, 6.283); ctx.fill();
+      }
+
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+    initAmbient();
+
+    return {
+      clear, shake, spawnBurst, spawnKeystrokeSpark, spawnSlashWave,
+      spawnRing, spawnHealVFX, spawnFrostNova, spawnChainSmite,
+      triggerOverdriveBurst, triggerSkyLightning, updateAndDraw
+    };
+  })();
+
+  /* =========================================================================
+     MODULE 6: ZERO-THRASH TYPING COMBAT, BOSSES & PAUSABLE LOOP
+     ========================================================================= */
+  const GAME = (() => {
+    const enemiesLayer = document.getElementById('enemies-layer');
+    const heroWrap = document.getElementById('hero-wrap');
+    const hudPortrait = document.getElementById('hud-portrait-svg');
+    const floatLayer = document.getElementById('float-layer');
+    const consoleEl = document.getElementById('spell-console');
+    const consoleWordEl = document.getElementById('console-word');
+    const consoleLabelEl = document.getElementById('console-target-label');
+
+    const state = {
+      mode: 'title', diff: 'knight', wave: 1, isBossWave: false,
+      hp: 100, maxHp: 100, lvl: 1, xp: 0, xpNext: 80,
+      score: 0, combo: 0, bestCombo: 0,
+      correctKeys: 0, totalKeys: 0, elapsed: 0,
+      enemiesKilled: 0, bossesSlain: 0,
+      overdrive: 0, overdriveTimer: 0,
+      cds: { mend: 0, frost: 0, smite: 0 },
+      relics: {}, enemies: [], targetId: null,
+      spawnQueue: [], spawnTimer: 0,
+      tension: 0, hitStop: 0, heroExprTimer: 0, heroTypingTimer: 0, enemyUid: 0
+    };
+
+    let rafId = null, lastTs = 0, lastDgSent = -1;
+    let draftChoices = [], consoleSpans = [], consoleBuiltKey = '';
+    let metrics = { w: 1280, h: 720, strikeX: 900, swordX: 1020, swordY: 460, hx: 1060, hy: 450, consoleX: 640, consoleY: 600 };
+    let audioSuspendTimer = null;
+
+    const relicCount = (id) => state.relics[id] || 0;
+
+    function refreshMetrics() {
+      const hr = heroWrap.getBoundingClientRect();
+      const cr = consoleEl.getBoundingClientRect();
+      metrics = {
+        w: window.innerWidth, h: window.innerHeight,
+        strikeX: Math.max(220, hr.left - 30),
+        swordX: hr.left + hr.width * 0.24, swordY: hr.top + hr.height * 0.56,
+        hx: hr.left + hr.width * 0.52, hy: hr.top + hr.height * 0.52,
+        consoleX: cr.left + cr.width * 0.5, consoleY: cr.top + cr.height * 0.35
+      };
+    }
+    window.addEventListener('resize', () => { if (state.mode === 'playing') refreshMetrics(); });
+
+    /* Pausable rAF Loop (0% CPU/GPU while in Title/Pause/Relic/GameOver!) */
+    function startLoop() {
+      if (audioSuspendTimer) { clearTimeout(audioSuspendTimer); audioSuspendTimer = null; }
+      AUDIO.resume();
+      if (rafId !== null) return;
+      lastTs = 0;
+      rafId = requestAnimationFrame(tick);
+    }
+
+    function stopLoop(clearCanvas = false, audioDelayMs = 0) {
+      if (rafId !== null) { cancelAnimationFrame(rafId); rafId = null; }
+      if (clearCanvas) VFX.clear();
+      if (audioSuspendTimer) clearTimeout(audioSuspendTimer);
+      if (audioDelayMs > 0) {
+        audioSuspendTimer = setTimeout(() => { if (state.mode !== 'playing') AUDIO.suspend(); }, audioDelayMs);
+      } else {
+        AUDIO.suspend();
+      }
+    }
+
+    /* Zero-thrash letter span builder & class toggler */
+    function buildWordSpans(container, word) {
+      container.textContent = '';
+      const frag = document.createDocumentFragment();
+      const spans = [];
+      const upper = word.toUpperCase();
+      for (let i = 0; i < upper.length; i++) {
+        const sp = document.createElement('span');
+        sp.className = 'ltr';
+        sp.textContent = upper[i];
+        frag.appendChild(sp);
+        spans.push(sp);
+      }
+      container.appendChild(frag);
+      return spans;
+    }
+
+    function syncWordSpans(spans, typedIdx, isTarget) {
+      for (let i = 0; i < spans.length; i++) {
+        let cls = 'ltr';
+        if (isTarget) {
+          if (i < typedIdx) cls = 'ltr done';
+          else if (i === typedIdx) cls = 'ltr active';
+        } else if (i === 0) {
+          cls = 'ltr hint';
+        }
+        if (spans[i].className !== cls) spans[i].className = cls;
+      }
+    }
+
+    function setHeroExpr(expr, dur = 0.8) {
+      heroWrap.classList.remove('face-happy', 'face-hurt');
+      hudPortrait.classList.remove('face-happy', 'face-hurt');
+      if (expr === 'happy' || expr === 'hurt') {
+        heroWrap.classList.add('face-' + expr);
+        hudPortrait.classList.add('face-' + expr);
+        state.heroExprTimer = dur;
+      } else state.heroExprTimer = 0;
+    }
+
+    function pulseCrystal(ratio) {
+      const glow = heroWrap.querySelector('.sword-crystal-glow');
+      if (!glow) return;
+      glow.setAttribute('opacity', (0.45 + Math.min(1, ratio) * 0.55).toFixed(2));
+      glow.setAttribute('r', (14 + Math.min(1, ratio) * 13).toFixed(1));
+    }
+
+    function spawnFloat(x, y, text, color = '#ffde7a', size = 19) {
+      const el = document.createElement('div');
+      el.className = 'float-txt';
+      el.textContent = text;
+      el.style.cssText = `left:${x | 0}px;top:${y | 0}px;color:${color};font-size:${size}px`;
+      floatLayer.appendChild(el);
+      setTimeout(() => el.remove(), 960);
+    }
+
+    function showBanner(title, sub, isBoss = false) {
+      const el = document.getElementById('wave-banner');
+      document.getElementById('banner-title').textContent = title;
+      document.getElementById('banner-sub').textContent = sub;
+      el.classList.toggle('boss-banner', isBoss);
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2100);
+    }
+
+    function clearEnemies() {
+      state.enemies.forEach(e => e.el.remove());
+      state.enemies.length = 0;
+      state.targetId = null;
+      enemiesLayer.textContent = '';
+    }
+
+    function startRun(diffKey) {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      AUDIO.init();
+      state.diff = diffKey || state.diff;
+      state.mode = 'playing';
+      state.wave = 1; state.isBossWave = false;
+      state.hp = 100; state.maxHp = 100;
+      state.lvl = 1; state.xp = 0; state.xpNext = 80;
+      state.score = 0; state.combo = 0; state.bestCombo = 0;
+      state.correctKeys = 0; state.totalKeys = 0; state.elapsed = 0;
+      state.enemiesKilled = 0; state.bossesSlain = 0;
+      state.overdrive = 0; state.overdriveTimer = 0;
+      state.cds.mend = state.cds.frost = state.cds.smite = 0;
+      state.relics = {}; state.tension = 0; state.hitStop = 0;
+      WORDS.recent.length = 0;
+      consoleBuiltKey = '';
+
+      clearEnemies();
+      VFX.clear();
+      document.body.classList.remove('boss-eclipse', 'low-hp', 'overdrive-active');
+      heroWrap.classList.remove('state-defeat', 'state-hit', 'state-attack', 'state-typing');
+      document.documentElement.style.setProperty('--dg', '0');
+      setHeroExpr('normal', 0);
+      pulseCrystal(0);
+
+      UI.hideAllOverlays();
+      UI.showHud(true);
+      UI.renderRelicsHud(state.relics);
+      refreshMetrics();
+      beginWave(1);
+      startLoop();
+    }
+
+    function pickRegularType(w) {
+      const pool = ['soldier', 'assassin'];
+      if (w >= 2) pool.push('beast');
+      if (w >= 3) pool.push('guard');
+      if (w >= 4) pool.push('wraith', 'warlock');
+      return pool[(Math.random() * pool.length) | 0];
+    }
+
+    function beginWave(w) {
+      state.wave = w;
+      state.isBossWave = (w % 5 === 0);
+      document.body.classList.toggle('boss-eclipse', state.isBossWave);
+      state.spawnQueue.length = 0;
+
+      if (state.isBossWave) {
+        const cycle = ['boss_knight', 'boss_lich', 'boss_behemoth'];
+        const bType = cycle[((w / 5 - 1) | 0) % cycle.length];
+        state.spawnQueue.push({ type: bType, isElite: false });
+        for (let i = 0; i < Math.min(3, 1 + ((w / 5) | 0)); i++) state.spawnQueue.push({ type: pickRegularType(w), isElite: false });
+        state.spawnTimer = 0.45;
+        AUDIO.playWaveHorn(true); AUDIO.playBossRoar();
+        VFX.triggerSkyLightning(); VFX.shake(11, 0.5);
+        showBanner(`WAVE ${w} · BLOOD MOON`, ENEMY_TYPES[bType].name.toUpperCase(), true);
+      } else {
+        const total = Math.min(18, 4 + ((w * 1.45) | 0));
+        const eliteCh = w >= 2 ? Math.min(0.32, 0.14 + w * 0.025) : 0;
+        for (let i = 0; i < total; i++) state.spawnQueue.push({ type: pickRegularType(w), isElite: Math.random() < eliteCh });
+        state.spawnTimer = 0.3;
+        AUDIO.playWaveHorn(false);
+        const subs = ['THE SHADOWS STIR', 'MOONLIT HUNT', 'WHISPERS IN THE FOG', 'ECHOES OF THE CATHEDRAL', 'VOID TIDE RISING'];
+        showBanner(`WAVE ${w}`, subs[(w - 1) % subs.length], false);
+      }
+      UI.updateHud(state);
+    }
+
+    function assignFreshWord(e) {
+      const def = ENEMY_TYPES[e.type];
+      let pool = def.pool;
+      if (e.isElite && pool === 'easy') pool = 'medium';
+      else if (e.isElite && pool === 'medium') pool = 'hard';
+      if (e.isBoss && e.phase >= 2) pool = 'boss';
+      const avoid = state.enemies.filter(o => o.id !== e.id && o.word).map(o => o.word[0]);
+      e.word = WORDS.pick(pool, avoid);
+      e.typedIdx = 0; e.hadTypo = false;
+      e.badgeSpans = buildWordSpans(e.badgeEl, e.word);
+      syncWordSpans(e.badgeSpans, 0, e.id === state.targetId);
+    }
+
+    function spawnEnemy(spec) {
+      const def = ENEMY_TYPES[spec.type];
+      const diff = CONFIG.DIFFICULTIES[state.diff];
+      const wScale = 1 + (state.wave - 1) * 0.11;
+      const isBoss = !!def.isBoss, isElite = !!spec.isElite && !isBoss;
+
+      let laneIdx = 1;
+      if (!isBoss) {
+        const used = new Set(state.enemies.map(e => e.laneIdx));
+        const free = [0, 1, 2].filter(i => !used.has(i));
+        laneIdx = free.length ? free[(Math.random() * free.length) | 0] : ((Math.random() * 3) | 0);
+      }
+      const lane = CONFIG.LANES[laneIdx];
+      const maxHp = Math.round(def.hp * diff.hpMult * wScale * (isElite ? 1.55 : 1) * (isBoss ? 1 + (((state.wave - 1) / 5) | 0) * 0.28 : 1));
+      const speed = def.speed * diff.speedMult * (1 + Math.min(0.45, (state.wave - 1) * 0.032)) * (isElite ? 1.12 : 1);
+
+      const id = ++state.enemyUid;
+      const el = document.createElement('div');
+      el.className = 'enemy-node' + (isElite ? ' is-elite' : '') + (isBoss ? ' is-boss' : '');
+      const sc = lane.scale * (isElite ? 1.14 : 1);
+      const wPx = (def.size[0] * sc) | 0, hPx = (def.size[1] * sc) | 0;
+      el.style.cssText = `width:${wPx}px;height:${hPx}px;bottom:${isBoss ? 23.5 : lane.bottomPct}%;z-index:${isBoss ? 17 : lane.z}`;
+
+      const tag = isBoss ? `<span class="tag-boss">BOSS</span><span>${def.name}</span>` : (isElite ? `<span class="tag-elite">ELITE</span><span>${def.name}</span>` : `<span>${def.name}</span>`);
+      el.innerHTML = `
+        <div class="enemy-ui">
+          <div class="enemy-meta">${tag}</div>
+          <div class="enemy-hp"><div class="enemy-hp-fill"></div></div>
+          <div class="word-badge"></div>
+        </div>
+        <div class="target-ring"></div><div class="chill-ring"></div>
+        <div class="enemy-sprite ${def.gait}">${SVG_ART.enemyByType(spec.type, isElite)}</div>`;
+
+      el.addEventListener('pointerdown', (ev) => { ev.stopPropagation(); if (state.mode === 'playing') selectTarget(id); });
+      enemiesLayer.appendChild(el);
+
+      const enemy = {
+        id, type: spec.type, name: def.name, isBoss, isElite, laneIdx,
+        x: isBoss ? -180 : -105, wPx, hPx,
+        hp: maxHp, maxHp, baseSpeed: speed,
+        dmg: Math.round(def.dmg * diff.dmgMult * (1 + (state.wave - 1) * 0.05)),
+        scoreVal: Math.round(def.score * (isElite ? 2 : 1)),
+        xpVal: Math.round(def.xp * (isElite ? 1.8 : 1)),
+        kbRes: def.kbRes, phase: 1,
+        slowTimer: 0, slowMult: 1, specialTimer: 3 + Math.random() * 1.8,
+        channelTimer: 0, surgeTimer: 0, stepTimer: 0.5,
+        word: '', typedIdx: 0, hadTypo: false, badgeSpans: [],
+        el, hpBar: el.querySelector('.enemy-hp-fill'),
+        badgeEl: el.querySelector('.word-badge'), spriteEl: el.querySelector('.enemy-sprite')
+      };
+
+      state.enemies.push(enemy);
+      assignFreshWord(enemy);
+      enemy.el.style.transform = `translate3d(${enemy.x | 0}px,0,0)`;
+
+      if (!state.targetId) autoLockClosest();
+      else syncAllBadges();
+    }
+
+    function enemyCenter(e) {
+      const y = metrics.h * (1 - (e.isBoss ? 0.235 : CONFIG.LANES[e.laneIdx].bottomPct / 100)) - e.hPx * 0.48;
+      return { x: e.x + 18 + e.wPx * 0.5, y, rx: e.wPx * 0.44 };
+    }
+
+    const getTarget = () => state.enemies.find(e => e.id === state.targetId) || null;
+
+    function syncAllBadges() {
+      for (let i = 0; i < state.enemies.length; i++) {
+        const e = state.enemies[i], isT = e.id === state.targetId;
+        e.el.classList.toggle('is-targeted', isT);
+        syncWordSpans(e.badgeSpans, e.typedIdx, isT);
+      }
+    }
+
+    function syncConsole(rebuild = false) {
+      const tgt = getTarget();
+      if (!tgt) {
+        if (consoleBuiltKey !== '__NONE__') {
+          consoleBuiltKey = '__NONE__';
+          consoleLabelEl.textContent = 'AWAITING FOES';
+          consoleSpans = buildWordSpans(consoleWordEl, 'READY');
+          pulseCrystal(0);
+        }
+        return;
+      }
+      const key = tgt.id + ':' + tgt.word;
+      if (rebuild || consoleBuiltKey !== key) {
+        consoleBuiltKey = key;
+        consoleLabelEl.textContent = `LOCKED · ${tgt.name.toUpperCase()}`;
+        consoleSpans = buildWordSpans(consoleWordEl, tgt.word);
+      }
+      syncWordSpans(consoleSpans, tgt.typedIdx, true);
+      pulseCrystal(tgt.typedIdx / Math.max(1, tgt.word.length));
+    }
+
+    function selectTarget(id) {
+      if (state.targetId === id) return;
+      const prev = getTarget();
+      if (prev) prev.typedIdx = 0;
+      state.targetId = id;
+      syncAllBadges();
+      syncConsole(true);
+    }
+
+    function autoLockClosest() {
+      if (!state.enemies.length) { state.targetId = null; syncConsole(true); return; }
+      let best = state.enemies[0];
+      for (let i = 1; i < state.enemies.length; i++) if (state.enemies[i].x > best.x) best = state.enemies[i];
+      selectTarget(best.id);
+    }
+
+    function cycleTarget() {
+      if (state.enemies.length <= 1) return;
+      const sorted = [...state.enemies].sort((a, b) => b.x - a.x);
+      const idx = sorted.findIndex(e => e.id === state.targetId);
+      selectTarget(sorted[(idx + 1) % sorted.length].id);
+      AUDIO.playKeyHit(2);
+    }
+
+    /* ---- ZERO-THRASH KEYSTROKE HANDLER ---- */
+    function handleLetter(raw) {
+      if (state.mode !== 'playing') return;
+      const ch = raw.toLowerCase();
+      if (ch < 'a' || ch > 'z' || ch.length !== 1) return;
+
+      let tgt = getTarget();
+      if (!tgt) { autoLockClosest(); tgt = getTarget(); if (!tgt) return; }
+
+      if (tgt.typedIdx === 0 && tgt.word[0] !== ch) {
+        const alt = state.enemies.filter(e => e.id !== tgt.id && e.word[0] === ch).sort((a, b) => b.x - a.x)[0];
+        if (alt) { selectTarget(alt.id); tgt = alt; }
+      }
+
+      state.totalKeys++;
+      if (ch === tgt.word[tgt.typedIdx]) {
+        state.correctKeys++;
+        tgt.typedIdx++;
+        state.combo++;
+        if (state.combo > state.bestCombo) state.bestCombo = state.combo;
+        state.heroTypingTimer = 0.5;
+        heroWrap.classList.add('state-typing');
+
+        AUDIO.playKeyHit(state.combo);
+        VFX.spawnKeystrokeSpark(
+          metrics.consoleX + (Math.random() - 0.5) * 90, metrics.consoleY,
+          metrics.swordX, metrics.swordY, !tgt.hadTypo && state.combo >= 8
+        );
+
+        if (tgt.typedIdx >= tgt.word.length) {
+          completeWord(tgt);
+        } else {
+          syncWordSpans(tgt.badgeSpans, tgt.typedIdx, true);
+          syncConsole(false);
+        }
+      } else {
+        tgt.hadTypo = true;
+        state.combo = 0;
+        AUDIO.playTypo();
+        if (consoleSpans[tgt.typedIdx]) consoleSpans[tgt.typedIdx].className = 'ltr active wrong';
+        consoleEl.classList.add('typo-flash');
+        setTimeout(() => consoleEl.classList.remove('typo-flash'), 190);
+        tgt.badgeEl.classList.remove('typo-shake');
+        void tgt.badgeEl.offsetWidth;
+        tgt.badgeEl.classList.add('typo-shake');
+      }
+      UI.updateHud(state);
+    }
+
+    function handleBackspace() {
+      if (state.mode !== 'playing') return;
+      const tgt = getTarget();
+      if (!tgt || tgt.typedIdx <= 0) return;
+      tgt.typedIdx--;
+      syncWordSpans(tgt.badgeSpans, tgt.typedIdx, true);
+      syncConsole(false);
+    }
+
+    function completeWord(tgt) {
+      const isPerfect = !tgt.hadTypo, isOD = state.overdriveTimer > 0;
+      const len = tgt.word.length, tc = enemyCenter(tgt);
+
+      let dmg = (22 + len * 4.2) * (1 + (state.lvl - 1) * 0.1) * (1 + relicCount('quicksilver') * 0.2);
+      if (isPerfect) dmg *= 1.55;
+      if (isOD) dmg *= CONFIG.ABILITIES.overdrive.dmgMult;
+      dmg = Math.round(dmg);
+
+      const cMult = Math.min(3.5, 1 + state.combo * 0.05);
+      const dMult = CONFIG.DIFFICULTIES[state.diff].scoreMult;
+      const aMult = 1 + relicCount('avarice') * 0.35;
+      let pts = (len * 28 + (isPerfect ? 90 : 0)) * cMult * dMult * aMult;
+      const speedBonus = (tgt.x / Math.max(1, metrics.strikeX)) < 0.42;
+      const lenBonus = len >= 8;
+      if (speedBonus) pts *= 1.25;
+      if (lenBonus) pts *= 1.3;
+      state.score += Math.round(pts);
+
+      if (!isOD) state.overdrive = Math.min(100, state.overdrive + (isPerfect ? 18 : 9) * (1 + relicCount('conduit') * 0.4));
+
+      heroWrap.classList.remove('state-attack');
+      void heroWrap.offsetWidth;
+      heroWrap.classList.add('state-attack');
+      if (isPerfect) {
+        setHeroExpr('happy', 0.85);
+        const v = relicCount('vampiric');
+        if (v > 0) healHero(v * 6, true);
+      }
+
+      AUDIO.playSlash(isPerfect || isOD);
+      VFX.spawnSlashWave(metrics.swordX, metrics.swordY, tc.x, tc.y, isPerfect, isOD);
+      VFX.shake(isPerfect || isOD ? 10 : 4.5, isPerfect ? 0.4 : 0.15);
+      if (isPerfect || isOD) state.hitStop = 0.042;
+
+      spawnFloat(tc.x, tc.y - 34, isPerfect ? `✦ ${dmg} CRIT!` : `${dmg}`, isPerfect ? '#ffde7a' : '#5ce1ff', isPerfect ? 24 : 19);
+      if (isPerfect) spawnFloat(tc.x, tc.y - 62, 'PERFECT SPELL', '#ffde7a', 14);
+      if (speedBonus) spawnFloat(tc.x - 46, tc.y - 12, 'SPEED +25%', '#58f59b', 12);
+      if (lenBonus) spawnFloat(tc.x + 48, tc.y - 12, 'LEN +30%', '#c06cff', 12);
+
+      const fSt = relicCount('frostbite');
+      if (fSt > 0) applySlow(tgt, 0.65, 2.5 + (fSt - 1));
+
+      tgt.x = Math.max(-70, tgt.x - (isPerfect ? 70 : 42) * (1 - tgt.kbRes));
+      const died = damageEnemy(tgt, dmg, true);
+
+      const eSt = relicCount('echo');
+      if (eSt > 0) {
+        const sDmg = Math.max(4, Math.round(dmg * (0.35 + (eSt - 1) * 0.2)));
+        state.enemies.filter(o => o.id !== tgt.id).forEach(o => {
+          const oc = enemyCenter(o);
+          VFX.spawnRing(oc.x, oc.y, 52, '#c06cff', 3, 0.32);
+          spawnFloat(oc.x, oc.y - 22, `ECHO ${sDmg}`, '#c06cff', 14);
+          damageEnemy(o, sDmg, false);
+        });
+      }
+
+      if (!died && state.enemies.includes(tgt)) assignFreshWord(tgt);
+      if (!getTarget()) autoLockClosest();
+      syncConsole(true);
+    }
+
+    function applySlow(e, mult, dur) {
+      e.slowMult = Math.min(e.slowMult, mult);
+      e.slowTimer = Math.max(e.slowTimer, dur);
+      e.el.classList.add('is-chilled');
+    }
+
+    function damageEnemy(e, dmg, canExec) {
+      if (!state.enemies.includes(e)) return true;
+      e.hp -= dmg;
+      e.el.classList.add('hit-flash');
+      setTimeout(() => e.el && e.el.classList.remove('hit-flash'), 110);
+
+      const ex = relicCount('executioner');
+      if (canExec && ex > 0 && !e.isBoss && e.hp > 0 && (e.hp / e.maxHp) <= (0.2 + (ex - 1) * 0.07)) {
+        e.hp = 0;
+        const ec = enemyCenter(e);
+        spawnFloat(ec.x, ec.y - 50, 'EXECUTED!', '#ff3e6c', 20);
+        VFX.spawnRing(ec.x, ec.y, 82, '#ff3e6c', 4.5, 0.38);
+      }
+
+      if (e.isBoss && e.hp > 0) {
+        const r = e.hp / e.maxHp;
+        if (e.phase === 1 && r <= 0.70) triggerBossPhase(e, 2);
+        else if (e.phase === 2 && r <= 0.40) triggerBossPhase(e, 3);
+      }
+
+      e.hpBar.style.width = Math.max(0, (e.hp / e.maxHp) * 100).toFixed(1) + '%';
+      if (e.hp <= 0) { killEnemy(e); return true; }
+      return false;
+    }
+
+    function triggerBossPhase(boss, ph) {
+      boss.phase = ph; boss.baseSpeed *= 1.24;
+      const bc = enemyCenter(boss);
+      AUDIO.playBossRoar(); VFX.triggerSkyLightning();
+      VFX.spawnRing(bc.x, bc.y, 240, '#ff3e6c', 6.5, 0.6);
+      VFX.spawnBurst(bc.x, bc.y, 32, ['#ff3e6c', '#c06cff', '#ffde7a'], 340, 4.6, 35);
+      VFX.shake(15, 0.85); state.hitStop = 0.06;
+      spawnFloat(bc.x, bc.y - 76, `ECLIPSE PHASE ${ph === 2 ? 'II' : 'III'}!`, '#ff3e6c', 26);
+    }
+
+    function killEnemy(e) {
+      const i = state.enemies.indexOf(e);
+      if (i === -1) return;
+      const ec = enemyCenter(e);
+      state.enemies.splice(i, 1);
+      e.el.remove();
+      state.enemiesKilled++;
+      if (e.isBoss) state.bossesSlain++;
+
+      state.score += Math.round(e.scoreVal * CONFIG.DIFFICULTIES[state.diff].scoreMult * (1 + relicCount('avarice') * 0.35));
+      gainXp(e.xpVal);
+
+      AUDIO.playEnemyDeath(e.isBoss);
+      VFX.spawnRing(ec.x, ec.y, e.isBoss ? 200 : 82, e.isBoss ? '#ffde7a' : '#ff3e6c', e.isBoss ? 6 : 3.8, 0.46);
+      VFX.spawnBurst(ec.x, ec.y, e.isBoss ? 48 : 22, ['#ffde7a', '#ff3e6c', '#c06cff', '#ffffff'], e.isBoss ? 400 : 250, e.isBoss ? 5.2 : 3.8, 125);
+      VFX.shake(e.isBoss ? 18 : 7, e.isBoss ? 1.0 : 0.3);
+      state.hitStop = e.isBoss ? 0.06 : 0.036;
+
+      if (state.targetId === e.id) { state.targetId = null; autoLockClosest(); }
+      checkWaveClear();
+    }
+
+    function gainXp(amt) {
+      state.xp += amt;
+      while (state.xp >= state.xpNext) {
+        state.xp -= state.xpNext; state.lvl++;
+        state.xpNext = Math.round(state.xpNext * 1.38 + 25);
+        state.maxHp += 15; state.hp = Math.min(state.maxHp, state.hp + 25);
+        AUDIO.playLevelUp();
+        VFX.spawnHealVFX(metrics.hx, metrics.hy);
+        setHeroExpr('happy', 1.3);
+        spawnFloat(metrics.hx, metrics.hy - 88, `✦ LEVEL ${state.lvl}! ✦`, '#ffde7a', 24);
+      }
+    }
+
+    function healHero(amt, quiet = false) {
+      const before = state.hp;
+      state.hp = Math.min(state.maxHp, state.hp + amt);
+      const gained = Math.round(state.hp - before);
+      if (!quiet) { AUDIO.playHeal(); VFX.spawnHealVFX(metrics.hx, metrics.hy); setHeroExpr('happy', 1.0); }
+      if (gained > 0) spawnFloat(metrics.hx, metrics.hy - 62, `+${gained} HP`, '#58f59b', 19);
+      document.body.classList.toggle('low-hp', state.hp / state.maxHp <= 0.3);
+    }
+
+    function hurtHero(rawDmg) {
+      const dmg = Math.max(2, Math.round(rawDmg * (1 - Math.min(0.6, relicCount('voidward') * 0.12))));
+      state.hp = Math.max(0, state.hp - dmg);
+      state.combo = 0;
+      AUDIO.playHurt(); VFX.shake(13, 0.75);
+      VFX.spawnBurst(metrics.hx, metrics.hy, 16, ['#ff3e6c', '#ffffff'], 230, 4, 100);
+      spawnFloat(metrics.hx, metrics.hy - 58, `-${dmg} HP`, '#ff3e6c', 22);
+      heroWrap.classList.remove('state-hit'); void heroWrap.offsetWidth; heroWrap.classList.add('state-hit');
+      setHeroExpr('hurt', 0.95);
+      document.body.classList.toggle('low-hp', state.hp / state.maxHp <= 0.3);
+      if (state.hp <= 0) triggerGameOver();
+    }
+
+    function castAbility(key) {
+      if (state.mode !== 'playing') return;
+      if (key === 'mend') {
+        const c = CONFIG.ABILITIES.mend;
+        if (state.cds.mend > 0 || state.score < c.cost || state.hp >= state.maxHp) return;
+        state.score -= c.cost; state.cds.mend = c.cd; healHero(c.heal, false);
+      } else if (key === 'frost') {
+        const c = CONFIG.ABILITIES.frost;
+        if (state.cds.frost > 0 || state.score < c.cost || !state.enemies.length) return;
+        state.score -= c.cost; state.cds.frost = c.cd;
+        AUDIO.playFrost(); VFX.spawnFrostNova(metrics.w * 0.45, metrics.h * 0.65);
+        [...state.enemies].forEach(e => {
+          applySlow(e, c.slow, c.slowDur);
+          e.x = Math.max(-70, e.x - c.kb * (1 - e.kbRes));
+          const ec = enemyCenter(e);
+          spawnFloat(ec.x, ec.y - 34, `FROST ${c.dmg}`, '#5ce1ff', 18);
+          damageEnemy(e, c.dmg, true);
+        });
+      } else if (key === 'smite') {
+        const c = CONFIG.ABILITIES.smite;
+        if (state.cds.smite > 0 || state.score < c.cost || !state.enemies.length) return;
+        state.score -= c.cost; state.cds.smite = c.cd;
+        AUDIO.playThunder(); VFX.triggerSkyLightning();
+        const sorted = [...state.enemies].sort((a, b) => b.x - a.x);
+        VFX.spawnChainSmite([{ x: metrics.swordX, y: metrics.swordY }, ...sorted.map(enemyCenter)]);
+        state.hitStop = 0.045;
+        sorted.forEach(e => {
+          e.channelTimer = 0; e.x = Math.max(-70, e.x - c.kb * (1 - e.kbRes));
+          const ec = enemyCenter(e);
+          spawnFloat(ec.x, ec.y - 40, `⚡ ${c.dmg}`, '#c06cff', 22);
+          damageEnemy(e, c.dmg, true);
+        });
+      } else if (key === 'overdrive') {
+        if (state.overdrive < 100 || state.overdriveTimer > 0) return;
+        state.overdrive = 0; state.overdriveTimer = CONFIG.ABILITIES.overdrive.dur;
+        document.body.classList.add('overdrive-active');
+        AUDIO.playOverdrive(); VFX.triggerOverdriveBurst(metrics.hx, metrics.hy);
+        setHeroExpr('happy', 1.3);
+        spawnFloat(metrics.w * 0.5, metrics.h * 0.36, '✦ ECLIPSE OVERDRIVE ✦', '#ffde7a', 28);
+      }
+      UI.updateHud(state);
+    }
+
+    function checkWaveClear() {
+      if (state.mode !== 'playing' || state.enemies.length || state.spawnQueue.length) return;
+      state.mode = 'relic';
+      document.body.classList.remove('boss-eclipse');
+      draftChoices = [...RELICS].sort(() => Math.random() - 0.5).slice(0, 3);
+      AUDIO.playLevelUp();
+      stopLoop(true, 650);
+      UI.openRelicDraft(state.wave, draftChoices, state.relics);
+    }
+
+    function pickRelic(idx) {
+      if (state.mode !== 'relic') return;
+      const chosen = draftChoices[idx];
+      if (!chosen) return;
+      state.relics[chosen.id] = (state.relics[chosen.id] || 0) + 1;
+      if (chosen.id === 'voidward') { state.maxHp += 20; state.hp = Math.min(state.maxHp, state.hp + 20); }
+      UI.renderRelicsHud(state.relics);
+      UI.hideAllOverlays();
+      state.mode = 'playing';
+      refreshMetrics();
+      beginWave(state.wave + 1);
+      startLoop();
+    }
+
+    const getWpm = () => state.elapsed < 2 ? 0 : Math.round((state.correctKeys / 5) / (state.elapsed / 60));
+    const getAcc = () => !state.totalKeys ? 100 : Math.round((state.correctKeys / state.totalKeys) * 100);
+
+    function triggerGameOver() {
+      state.mode = 'gameover';
+      heroWrap.classList.add('state-defeat');
+      document.body.classList.remove('overdrive-active');
+      stopLoop(true, 600);
+      const wpm = getWpm(), acc = getAcc();
+      const isRec = UI.saveRecords(state.score, state.wave, wpm);
+      setTimeout(() => UI.showGameOver(state, wpm, acc, isRec), 750);
+    }
+
+    function pauseGame() {
+      if (state.mode !== 'playing') return;
+      state.mode = 'paused';
+      stopLoop(false, 0);
+      UI.openOverlay('ov-pause');
+    }
+
+    function resumeGame() {
+      if (state.mode !== 'paused') return;
+      UI.hideAllOverlays();
+      state.mode = 'playing';
+      refreshMetrics();
+      startLoop();
+    }
+
+    function returnToMenu() {
+      state.mode = 'title';
+      stopLoop(true, 0);
+      clearEnemies();
+      document.body.classList.remove('boss-eclipse', 'low-hp', 'overdrive-active');
+      heroWrap.classList.remove('state-defeat', 'state-hit', 'state-attack', 'state-typing');
+      document.documentElement.style.setProperty('--dg', '0');
+      UI.showHud(false);
+      UI.openOverlay('ov-title');
+      UI.refreshRecords();
+    }
+
+    /* ---- LOCKED-60FPS SIMULATION LOOP (Active ONLY during combat) ---- */
+    function tick(ts) {
+      if (state.mode !== 'playing') { rafId = null; return; }
+      rafId = requestAnimationFrame(tick);
+      if (!lastTs) lastTs = ts;
+      const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
+
+      let dt = rawDt;
+      if (state.hitStop > 0) { state.hitStop = Math.max(0, state.hitStop - rawDt); dt = 0; }
+
+      if (dt > 0) {
+        state.elapsed += dt;
+        if (state.cds.mend > 0) state.cds.mend = Math.max(0, state.cds.mend - dt);
+        if (state.cds.frost > 0) state.cds.frost = Math.max(0, state.cds.frost - dt);
+        if (state.cds.smite > 0) state.cds.smite = Math.max(0, state.cds.smite - dt);
+        if (state.overdriveTimer > 0) {
+          state.overdriveTimer = Math.max(0, state.overdriveTimer - dt);
+          if (state.overdriveTimer <= 0) document.body.classList.remove('overdrive-active');
+        }
+        if (state.heroExprTimer > 0) { state.heroExprTimer -= dt; if (state.heroExprTimer <= 0) setHeroExpr('normal', 0); }
+        if (state.heroTypingTimer > 0) { state.heroTypingTimer -= dt; if (state.heroTypingTimer <= 0) heroWrap.classList.remove('state-typing'); }
+
+        if (state.spawnQueue.length && state.enemies.length < 3) {
+          state.spawnTimer -= dt;
+          if (state.spawnTimer <= 0) {
+            spawnEnemy(state.spawnQueue.shift());
+            state.spawnTimer = state.isBossWave ? 3.2 : Math.max(1.3, 2.7 - state.wave * 0.08);
+          }
+        }
+
+        const odSlow = state.overdriveTimer > 0 ? CONFIG.ABILITIES.overdrive.slowFactor : 1;
+        let maxProx = 0;
+        const chilled = [];
+
+        for (let i = state.enemies.length - 1; i >= 0; i--) {
+          const e = state.enemies[i], def = ENEMY_TYPES[e.type];
+          if (e.slowTimer > 0) {
+            e.slowTimer -= dt;
+            if (e.slowTimer <= 0) { e.slowMult = 1; e.el.classList.remove('is-chilled'); }
+            else chilled.push(enemyCenter(e));
+          }
+
+          let specMult = 1;
+          if (def.special === 'phase') {
+            e.specialTimer -= dt;
+            if (e.specialTimer <= 0) { e.surgeTimer = 0.6; e.specialTimer = 3.6 + Math.random() * 1.4; }
+            if (e.surgeTimer > 0) { e.surgeTimer -= dt; specMult = 2.3; e.spriteEl.style.opacity = '0.5'; }
+            else e.spriteEl.style.opacity = '1';
+          } else if (def.special === 'channel') {
+            if (e.channelTimer > 0) {
+              e.channelTimer -= dt; specMult = 0.05; e.spriteEl.classList.add('gait-channel');
+              if (e.channelTimer <= 0) { e.spriteEl.classList.remove('gait-channel'); e.surgeTimer = 1.0; }
+            } else if (e.surgeTimer > 0) { e.surgeTimer -= dt; specMult = 2.1; }
+            else { e.specialTimer -= dt; if (e.specialTimer <= 0 && e.x > 40) { e.channelTimer = 1.3; e.specialTimer = 4.6; } }
+          }
+
+          e.x += e.baseSpeed * e.slowMult * odSlow * specMult * dt;
+          e.el.style.transform = `translate3d(${e.x.toFixed(1)}px,0,0)`;
+
+          const prox = Math.max(0, Math.min(1, e.x / Math.max(1, metrics.strikeX)));
+          if (prox > maxProx) maxProx = prox;
+
+          e.stepTimer -= dt * e.slowMult * odSlow;
+          if (e.stepTimer <= 0 && e.x > -15) {
+            AUDIO.playFootstep(def.step, prox);
+            e.stepTimer = def.step === 'paw' ? 0.45 : (def.step === 'boss' ? 0.85 : 0.68);
+          }
+
+          if (e.x + e.wPx * 0.5 >= metrics.strikeX) {
+            hurtHero(e.dmg);
+            if (state.mode !== 'playing') return;
+            e.x = Math.max(15, metrics.strikeX - (e.isBoss ? 235 : 185));
+            e.el.style.transform = `translate3d(${e.x.toFixed(1)}px,0,0)`;
+          }
+        }
+
+        const tTgt = Math.min(1, maxProx * 0.85 + (state.hp / state.maxHp <= 0.3 ? 0.35 : 0) + (state.isBossWave ? 0.16 : 0));
+        state.tension += (tTgt - state.tension) * Math.min(1, dt * 3.5);
+        if (Math.abs(state.tension - lastDgSent) > 0.02) {
+          lastDgSent = state.tension;
+          document.documentElement.style.setProperty('--dg', state.tension.toFixed(2));
+        }
+
+        AUDIO.updateContinuous(dt, state.tension, state.hp / state.maxHp <= 0.3, state.isBossWave);
+        UI.updateHud(state);
+        VFX.updateAndDraw(rawDt, { isBoss: state.isBossWave, overdrive: state.overdriveTimer > 0, chilled });
+      } else {
+        VFX.updateAndDraw(rawDt, { isBoss: state.isBossWave, overdrive: state.overdriveTimer > 0, chilled: null });
+      }
+    }
+
+    function boot() {
+      heroWrap.innerHTML = SVG_ART.luminaFull();
+      hudPortrait.innerHTML = SVG_ART.luminaPortrait();
+      document.getElementById('title-hero-art').innerHTML = SVG_ART.luminaFull();
+    }
+
+    return {
+      state, boot, startRun, handleLetter, handleBackspace, cycleTarget,
+      castAbility, pickRelic, pauseGame, resumeGame, returnToMenu, getWpm, getAcc
+    };
+  })();
+
+  /* =========================================================================
+     MODULE 7: LAZY UI, SETTINGS & INPUT BINDINGS
+     ========================================================================= */
+  const UI = (() => {
+    const hudEl = document.getElementById('hud');
+    const overlays = Array.from(document.querySelectorAll('.overlay'));
+    let prevOverlay = null, bestiaryBuilt = false;
+
+    function populateStars() {
+      let html = '';
+      for (let i = 0; i < 28; i++) {
+        const cx = ((i * 69 + 35) % 1900), cy = (28 + (i * 97) % 440);
+        const r = (1.1 + (i % 3) * 0.65).toFixed(1);
+        const col = i % 6 === 0 ? '#ffde7a' : (i % 4 === 0 ? '#9be8ff' : '#ffffff');
+        html += `<circle class="star-tw" cx="${cx}" cy="${cy}" r="${r}" fill="${col}" style="--t:${(2.8 + (i % 4)).toFixed(1)}s;--d:-${(i % 4)}s"/>`;
+      }
+      document.getElementById('stars-layer').innerHTML = html;
+    }
+
+    const showHud = (v) => hudEl.classList.toggle('visible', v);
+    const hideAllOverlays = () => overlays.forEach(o => o.classList.remove('active'));
+    const openOverlay = (id) => { hideAllOverlays(); const el = document.getElementById(id); if (el) el.classList.add('active'); };
+
+    function loadRecords() {
+      try {
+        const r = JSON.parse(localStorage.getItem(CONFIG.REC_KEY) || '{}');
+        return { score: r.score || 0, wave: r.wave || 0, wpm: r.wpm || 0 };
+      } catch (_) { return { score: 0, wave: 0, wpm: 0 }; }
+    }
+
+    function saveRecords(score, wave, wpm) {
+      const r = loadRecords();
+      let beat = false;
+      if (score > r.score) { r.score = score; beat = true; }
+      if (wave > r.wave) r.wave = wave;
+      if (wpm > r.wpm) r.wpm = wpm;
+      try { localStorage.setItem(CONFIG.REC_KEY, JSON.stringify(r)); } catch (_) {}
+      refreshRecords();
+      return beat;
+    }
+
+    function refreshRecords() {
+      const r = loadRecords();
+      document.getElementById('rec-score').textContent = r.score.toLocaleString();
+      document.getElementById('rec-wave').textContent = r.wave;
+      document.getElementById('rec-wpm').textContent = r.wpm;
+    }
+
+    function renderRelicsHud(map) {
+      document.getElementById('hud-relics').innerHTML = Object.entries(map)
+        .filter(([, c]) => c > 0)
+        .map(([id, c]) => {
+          const d = RELICS.find(r => r.id === id);
+          return `<span class="relic-pip" title="${d.name}: ${d.desc}">${d.short} ×${c}</span>`;
+        }).join('');
+    }
+
+    // Cached HUD element references (avoid getElementById every frame)
+    const H = {
+      lvl: document.getElementById('hud-lvl'),
+      hpTxt: document.getElementById('hud-hp-text'),
+      hpBar: document.getElementById('hud-hp-bar'),
+      xpBar: document.getElementById('hud-xp-bar'),
+      wave: document.getElementById('hud-wave'),
+      rem: document.getElementById('hud-rem'),
+      bWrap: document.getElementById('boss-bar-wrap'),
+      bName: document.getElementById('boss-bar-name'),
+      bPhase: document.getElementById('boss-bar-phase'),
+      bFill: document.getElementById('boss-bar-fill'),
+      score: document.getElementById('hud-score'),
+      combo: document.getElementById('hud-combo'),
+      wpm: document.getElementById('hud-wpm'),
+      acc: document.getElementById('hud-acc'),
+      ab: {
+        mend: [document.getElementById('ab-mend'), document.getElementById('ab-mend-bar'), document.getElementById('ab-mend-cost')],
+        frost: [document.getElementById('ab-frost'), document.getElementById('ab-frost-bar'), document.getElementById('ab-frost-cost')],
+        smite: [document.getElementById('ab-smite'), document.getElementById('ab-smite-bar'), document.getElementById('ab-smite-cost')],
+        od: [document.getElementById('ab-overdrive'), document.getElementById('ab-od-bar'), document.getElementById('ab-od-text')]
+      }
+    };
+
+    function syncAb(arr, cd, maxCd, canUse, txt) {
+      const [btn, bar, sub] = arr, ready = cd <= 0 && canUse;
+      btn.classList.toggle('ready', ready);
+      btn.classList.toggle('disabled', !ready);
+      if (cd > 0) { sub.textContent = `${cd.toFixed(1)}s`; bar.style.transform = `scaleX(${(1 - cd / maxCd).toFixed(2)})`; }
+      else { sub.textContent = txt; bar.style.transform = 'scaleX(1)'; }
+    }
+
+    function updateHud(s) {
+      H.lvl.textContent = `LV ${s.lvl}`;
+      H.hpTxt.textContent = `${Math.ceil(s.hp)} / ${s.maxHp}`;
+      H.hpBar.style.width = Math.max(0, (s.hp / s.maxHp) * 100).toFixed(1) + '%';
+      H.xpBar.style.width = Math.min(100, (s.xp / s.xpNext) * 100).toFixed(1) + '%';
+      H.wave.textContent = s.isBossWave ? `WAVE ${s.wave} · BOSS` : `WAVE ${s.wave}`;
+      H.rem.textContent = `FOES ${s.enemies.length + s.spawnQueue.length}`;
+
+      const boss = s.enemies.find(e => e.isBoss);
+      if (boss) {
+        H.bWrap.classList.add('active');
+        H.bName.textContent = boss.name.toUpperCase();
+        H.bPhase.textContent = `PHASE ${boss.phase === 1 ? 'I' : boss.phase === 2 ? 'II' : 'III'}`;
+        H.bFill.style.width = Math.max(0, (boss.hp / boss.maxHp) * 100).toFixed(1) + '%';
+      } else H.bWrap.classList.remove('active');
+
+      H.score.textContent = s.score.toLocaleString();
+      H.combo.textContent = `${s.combo} · ${Math.min(3.5, 1 + s.combo * 0.05).toFixed(1)}x`;
+      H.combo.className = s.combo >= 12 ? 'combo-hot' : '';
+      H.wpm.textContent = GAME.getWpm();
+      H.acc.textContent = GAME.getAcc() + '%';
+
+      syncAb(H.ab.mend, s.cds.mend, CONFIG.ABILITIES.mend.cd, s.score >= CONFIG.ABILITIES.mend.cost && s.hp < s.maxHp, '500 · +30 HP');
+      syncAb(H.ab.frost, s.cds.frost, CONFIG.ABILITIES.frost.cd, s.score >= CONFIG.ABILITIES.frost.cost && s.enemies.length > 0, '600 · Slow');
+      syncAb(H.ab.smite, s.cds.smite, CONFIG.ABILITIES.smite.cd, s.score >= CONFIG.ABILITIES.smite.cost && s.enemies.length > 0, '900 · AoE');
+
+      const [odBtn, odBar, odTxt] = H.ab.od;
+      if (s.overdriveTimer > 0) {
+        odTxt.textContent = `${s.overdriveTimer.toFixed(1)}s`;
+        odBar.style.transform = `scaleX(${(s.overdriveTimer / CONFIG.ABILITIES.overdrive.dur).toFixed(2)})`;
+        odBtn.classList.add('ready'); odBtn.classList.remove('disabled');
+      } else {
+        const pct = s.overdrive | 0;
+        odTxt.textContent = pct >= 100 ? 'READY!' : `${pct}%`;
+        odBar.style.transform = `scaleX(${(s.overdrive / 100).toFixed(2)})`;
+        odBtn.classList.toggle('ready', pct >= 100);
+        odBtn.classList.toggle('disabled', pct < 100);
+      }
+    }
+
+    function openRelicDraft(waveCleared, choices, owned) {
+      document.getElementById('relic-header').textContent = `WAVE ${waveCleared} CLEARED — DARK RELIC`;
+      const grid = document.getElementById('relic-cards');
+      grid.innerHTML = choices.map((r, i) => {
+        const st = owned[r.id] || 0;
+        return `<div class="tarot" data-idx="${i}">
+          <div class="tarot-ico">${SVG_ART.RELIC_ICONS[r.id]}</div>
+          <div class="tarot-name">${r.name}</div>
+          <div class="tarot-stack">${st ? `STACK ×${st} → ×${st + 1}` : 'NEW RELIC'}</div>
+          <div class="tarot-desc">${r.desc}</div>
+          <div class="tarot-key">PRESS [${i + 1}]</div>
+        </div>`;
+      }).join('');
+      grid.querySelectorAll('.tarot').forEach(c => c.addEventListener('click', () => GAME.pickRelic(+c.dataset.idx)));
+      openOverlay('ov-relics');
+    }
+
+    /* LAZY Bestiary builder: only executes on first open! */
+    function openBestiary() {
+      if (!bestiaryBuilt) {
+        bestiaryBuilt = true;
+        const order = ['soldier', 'assassin', 'beast', 'guard', 'wraith', 'warlock', 'boss_knight', 'boss_lich', 'boss_behemoth'];
+        document.getElementById('bestiary-grid').innerHTML = order.map(k => {
+          const e = ENEMY_TYPES[k];
+          return `<div class="b-card ${e.isBoss ? 'boss' : ''}">
+            <div class="b-art">${SVG_ART.enemyByType(k, false)}</div>
+            <div class="b-name">${e.name}</div>
+            <div class="b-role">${e.role}</div>
+            <div class="b-lore">${e.lore}</div>
+            <div class="b-stats">HP ${e.hp} · SPD ${e.speed} · ${e.pool.toUpperCase()}</div>
+          </div>`;
+        }).join('');
+      }
+      openOverlay('ov-bestiary');
+    }
+
+    function showGameOver(s, wpm, acc, isRec) {
+      document.getElementById('go-record-msg').textContent = isRec ? '✦ NEW HIGH SCORE RECORD! ✦' : '';
+      const tiles = [
+        ['Final Score', s.score.toLocaleString()], ['Wave', s.wave], ['Best Combo', s.bestCombo],
+        ['Avg WPM', wpm], ['Accuracy', acc + '%'], ['Slain', s.enemiesKilled],
+        ['Bosses', s.bossesSlain], ['Level', 'LV ' + s.lvl]
+      ];
+      document.getElementById('go-stats').innerHTML = tiles.map(([l, v]) =>
+        `<div class="stat-tile"><div class="stat-lbl">${l}</div><div class="stat-v">${v}</div></div>`).join('');
+      const rels = Object.entries(s.relics).filter(([, c]) => c > 0);
+      document.getElementById('go-relics-list').innerHTML = rels.length
+        ? rels.map(([id, c]) => `<span class="relic-pip">${RELICS.find(r => r.id === id).name} ×${c}</span>`).join('')
+        : `<span style="color:var(--muted);font-size:12.5px;">No Dark Relics collected.</span>`;
+      openOverlay('ov-gameover');
+    }
+
+    function syncSettings() {
+      const s = AUDIO.loadSettings();
+      document.getElementById('set-music').value = s.musicVol;
+      document.getElementById('set-sfx').value = s.sfxVol;
+      document.getElementById('set-ambient').value = s.ambientVol;
+      document.getElementById('set-heartbeat').value = s.heartbeatVol;
+      document.getElementById('tog-horror').classList.toggle('on', s.dynamicHorror);
+      document.getElementById('tog-shake').classList.toggle('on', s.cameraShake);
+      document.getElementById('tog-lowfx').classList.toggle('on', s.reducedFx);
+    }
+
+    function openSettings(from) { prevOverlay = from; openOverlay('ov-settings'); }
+
+    function bind() {
+      let diff = 'knight';
+      document.querySelectorAll('.diff-btn').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.diff-btn').forEach(x => x.classList.remove('selected'));
+        b.classList.add('selected'); diff = b.dataset.diff;
+      }));
+
+      document.getElementById('btn-start').addEventListener('click', () => GAME.startRun(diff));
+      document.getElementById('btn-open-bestiary').addEventListener('click', openBestiary);
+      document.getElementById('btn-open-guide').addEventListener('click', () => openOverlay('ov-guide'));
+      document.getElementById('btn-open-settings').addEventListener('click', () => openSettings('ov-title'));
+
+      document.querySelectorAll('[data-close]').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.dataset.close;
+        document.getElementById(id).classList.remove('active');
+        if (id === 'ov-settings' && prevOverlay) {
+          if (prevOverlay === 'HUD_PLAY') GAME.resumeGame();
+          else openOverlay(prevOverlay);
+          prevOverlay = null;
+        } else if (GAME.state.mode === 'title') openOverlay('ov-title');
+      }));
+
+      document.getElementById('btn-pause').addEventListener('click', () => GAME.pauseGame());
+      document.getElementById('btn-hud-settings').addEventListener('click', () => {
+        if (GAME.state.mode === 'playing') { GAME.pauseGame(); openSettings('HUD_PLAY'); }
+      });
+      document.getElementById('btn-resume').addEventListener('click', () => GAME.resumeGame());
+      document.getElementById('btn-pause-settings').addEventListener('click', () => openSettings('ov-pause'));
+      document.getElementById('btn-pause-restart').addEventListener('click', () => GAME.startRun(GAME.state.diff));
+      document.getElementById('btn-pause-menu').addEventListener('click', () => GAME.returnToMenu());
+      document.getElementById('btn-try-again').addEventListener('click', () => GAME.startRun(GAME.state.diff));
+      document.getElementById('btn-go-menu').addEventListener('click', () => GAME.returnToMenu());
+
+      document.querySelectorAll('.ab-btn').forEach(b => b.addEventListener('click', () => GAME.castAbility(b.dataset.ab)));
+
+      const bindRange = (id, key) => document.getElementById(id).addEventListener('input', e => { AUDIO.settings[key] = +e.target.value; AUDIO.saveSettings(); });
+      bindRange('set-music', 'musicVol'); bindRange('set-sfx', 'sfxVol');
+      bindRange('set-ambient', 'ambientVol'); bindRange('set-heartbeat', 'heartbeatVol');
+
+      const bindTog = (id, key) => {
+        const el = document.getElementById(id);
+        const flip = () => { AUDIO.settings[key] = !AUDIO.settings[key]; el.classList.toggle('on', AUDIO.settings[key]); AUDIO.saveSettings(); };
+        el.addEventListener('click', flip);
+        el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+      };
+      bindTog('tog-horror', 'dynamicHorror'); bindTog('tog-shake', 'cameraShake'); bindTog('tog-lowfx', 'reducedFx');
+
+      const mob = document.getElementById('mobile-type-input');
+      document.getElementById('spell-console').addEventListener('click', () => { if (GAME.state.mode === 'playing') mob.focus(); });
+      mob.addEventListener('input', () => { const v = mob.value; mob.value = ''; for (const ch of v) GAME.handleLetter(ch); });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target === mob && /^[a-zA-Z]$/.test(e.key)) return;
+        if (e.key === 'Escape') {
+          if (GAME.state.mode === 'playing') { e.preventDefault(); GAME.pauseGame(); }
+          else if (GAME.state.mode === 'paused') { e.preventDefault(); GAME.resumeGame(); }
+          return;
+        }
+        if (GAME.state.mode === 'relic') {
+          if (e.key === '1' || e.key === '2' || e.key === '3') { e.preventDefault(); GAME.pickRelic(+e.key - 1); }
+          return;
+        }
+        if (GAME.state.mode !== 'playing') return;
+        if (e.key === 'Tab') { e.preventDefault(); GAME.cycleTarget(); return; }
+        if (e.key === 'Backspace') { e.preventDefault(); GAME.handleBackspace(); return; }
+        if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); GAME.castAbility('overdrive'); return; }
+        if (e.key === '1') { e.preventDefault(); GAME.castAbility('mend'); return; }
+        if (e.key === '2') { e.preventDefault(); GAME.castAbility('frost'); return; }
+        if (e.key === '3') { e.preventDefault(); GAME.castAbility('smite'); return; }
+        if (!e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && /^[a-zA-Z]$/.test(e.key)) {
+          e.preventDefault(); GAME.handleLetter(e.key);
+        }
+      });
+
+      const unlock = () => AUDIO.init();
+      window.addEventListener('pointerdown', unlock, { once: true });
+      window.addEventListener('keydown', unlock, { once: true });
+    }
+
+    function init() {
+      populateStars();
+      syncSettings();
+      refreshRecords();
+      bind();
+      GAME.boot();
+    }
+
+    return {
+      init, showHud, hideAllOverlays, openOverlay, updateHud,
+      renderRelicsHud, openRelicDraft, showGameOver, saveRecords, refreshRecords
+    };
+  })();
+
+  UI.init();
+})();
+</script>
+</body>
+</html>
